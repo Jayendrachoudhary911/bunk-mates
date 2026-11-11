@@ -98,9 +98,19 @@ export default function SearchPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [q, setQ] = useState("");
-  const [committedQuery, setCommittedQuery] = useState("");
-  const [isCommitted, setIsCommitted] = useState(false);
+  const initialUrlQuery = searchParams.get("q") || searchParams.get("query") || "";
+  const [q, setQ] = useState(initialUrlQuery);
+  const [committedQuery, setCommittedQuery] = useState(initialUrlQuery);
+  const [isCommitted, setIsCommitted] = useState(Boolean(initialUrlQuery));
+
+  useEffect(() => {
+    const urlQ = searchParams.get("q") || searchParams.get("query");
+    if (urlQ && urlQ !== committedQuery) {
+      setQ(urlQ);
+      setCommittedQuery(urlQ);
+      setIsCommitted(true);
+    }
+  }, [searchParams, committedQuery]);
   const [aiSummary, setAiSummary] = useState(null);
   const [isAiSummaryLoading, setIsAiSummaryLoading] = useState(false);
   const [tab, setTab] = useState("all");

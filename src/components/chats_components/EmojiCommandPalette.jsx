@@ -1,6 +1,7 @@
 // src/components/chats_components/EmojiCommandPalette.jsx
-import React, { useMemo } from "react";
-import { Paper, Box, Typography, ButtonBase } from "@mui/material";
+import React, { useMemo, useRef } from "react";
+import { Paper, Box, Typography, ButtonBase, IconButton } from "@mui/material";
+import CloseIcon from "@mui/icons-material/Close";
 import { motion, AnimatePresence } from "framer-motion";
 
 export const EMOJI_DATABASE = [
@@ -94,11 +95,65 @@ const EmojiCommandPalette = ({
   onSendDirectEmoji,
   isDark = true,
   selectedIndex = 0,
+  forceOpen = false,
+  onClose,
+  onOpenFullPicker,
 }) => {
   const query = useMemo(() => getEmojiQuery(input), [input]);
-  const emojis = useMemo(() => getFilteredEmojis(input), [input]);
+  const emojis = useMemo(() => {
+    if (query !== null) {
+      return getFilteredEmojis(input);
+    }
+    if (forceOpen) {
+      return EMOJI_DATABASE.slice(0, 24);
+    }
+    return [];
+  }, [input, query, forceOpen]);
 
-  const visible = query !== null && emojis.length > 0;
+  const visible = forceOpen || (query !== null && emojis.length > 0);
+
+  const lastClickRef = useRef({ time: 0, emoji: null });
+  const singleClickTimerRef = useRef(null);
+
+  const handleEmojiClick = (emoji) => {
+    const now = Date.now();
+    const isDoubleClick =
+      lastClickRef.current.emoji === emoji &&
+      now - lastClickRef.current.time < 350;
+
+    if (isDoubleClick) {
+      if (singleClickTimerRef.current) {
+        clearTimeout(singleClickTimerRef.current);
+        singleClickTimerRef.current = null;
+      }
+      lastClickRef.current = { time: 0, emoji: null };
+      if (onSendDirectEmoji) {
+        onSendDirectEmoji(emoji);
+      }
+    } else {
+      lastClickRef.current = { time: now, emoji };
+      if (singleClickTimerRef.current) {
+        clearTimeout(singleClickTimerRef.current);
+      }
+      singleClickTimerRef.current = setTimeout(() => {
+        if (onSelectEmoji) {
+          onSelectEmoji(emoji);
+        }
+        singleClickTimerRef.current = null;
+      }, 230);
+    }
+  };
+
+  const handleEmojiDoubleClick = (emoji) => {
+    if (singleClickTimerRef.current) {
+      clearTimeout(singleClickTimerRef.current);
+      singleClickTimerRef.current = null;
+    }
+    lastClickRef.current = { time: 0, emoji: null };
+    if (onSendDirectEmoji) {
+      onSendDirectEmoji(emoji);
+    }
+  };
 
   if (!visible) return null;
 
@@ -120,17 +175,20 @@ const EmojiCommandPalette = ({
           px: { xs: 1, sm: 2 },
         }}
       >
-<Paper
+        <Paper
           elevation={0}
           sx={{
             p: 1.2,
-            borderRadius: 10,
-            bgcolor: isDark ? "rgba(20, 20, 20, 0.17)" : "rgba(255, 255, 255, 0.48)",
-            border: `0px solid ${
-              isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.08)"
+            borderRadius: 8,
+            bgcolor: isDark ? "rgba(20, 20, 20, 0.75)" : "rgba(255, 255, 255, 0.85)",
+            border: `1px solid ${
+              isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.08)"
             }`,
-            boxShadow: "none",
-            backdropFilter: 'blur(20px)',
+            boxShadow: isDark
+              ? "0 16px 40px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.08)"
+              : "0 16px 40px rgba(0,0,0,0.1), inset 0 1px 1px rgba(255,255,255,0.8)",
+            backdropFilter: "blur(20px)",
+            WebkitBackdropFilter: "blur(20px)",
             maxHeight: 280,
             overflowY: "auto",
             "&::-webkit-scrollbar": {
@@ -145,6 +203,67 @@ const EmojiCommandPalette = ({
             },
           }}
         >
+          {/* Header Row */}
+          <Box sx={{ px: 1, py: 0.5, mb: 0.5, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <Typography
+              variant="caption"
+              sx={{
+                fontWeight: 700,
+                fontSize: "0.72rem",
+                textTransform: "uppercase",
+                letterSpacing: 0.8,
+                color: isDark ? "rgba(255, 255, 255, 0.6)" : "rgba(0, 0, 0, 0.6)",
+              }}
+            >
+              Quick Emojis
+            </Typography>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  fontSize: "0.68rem",
+                  color: isDark ? "rgba(255, 255, 255, 0.45)" : "rgba(0, 0, 0, 0.45)",
+                  display: { xs: "none", sm: "block" },
+                }}
+              >
+                Tap to add • 2x tap to send sticker
+              </Typography>
+              {onOpenFullPicker && (
+                <ButtonBase
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenFullPicker(e);
+                  }}
+                  sx={{
+                    px: 1,
+                    py: 0.3,
+                    borderRadius: 2,
+                    fontSize: "0.68rem",
+                    fontWeight: 600,
+                    bgcolor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)",
+                    color: isDark ? "#fff" : "#111",
+                    "&:hover": { bgcolor: isDark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.1)" },
+                  }}
+                >
+                  More ➕
+                </ButtonBase>
+              )}
+              {onClose && (
+                <IconButton
+                  size="small"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onClose();
+                  }}
+                  sx={{ p: 0.2, color: isDark ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.5)" }}
+                >
+                  <CloseIcon sx={{ fontSize: 15 }} />
+                </IconButton>
+              )}
+            </Box>
+          </Box>
 
           {/* Emojis Grid */}
           <Box
@@ -162,20 +281,26 @@ const EmojiCommandPalette = ({
               return (
                 <ButtonBase
                   key={item.name + idx}
-                  onClick={() => {
-                    if (onSendDirectEmoji) {
-                      onSendDirectEmoji(item.emoji);
-                    } else if (onSelectEmoji) {
-                      onSelectEmoji(item.emoji);
-                    }
+                  onMouseDown={(e) => {
+                    // Prevent stealing focus from the message input
+                    e.preventDefault();
                   }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleEmojiClick(item.emoji);
+                  }}
+                  onDoubleClick={(e) => {
+                    e.preventDefault();
+                    handleEmojiDoubleClick(item.emoji);
+                  }}
+                  title="Click to insert • Double click to send sticker"
                   sx={{
                     display: "flex",
                     flexDirection: "column",
                     alignItems: "center",
                     justifyContent: "center",
                     p: 0.8,
-                    borderRadius: 8,
+                    borderRadius: 5,
                     bgcolor: isSelected
                       ? isDark
                         ? "rgba(255, 255, 255, 0.12)"
@@ -197,7 +322,7 @@ const EmojiCommandPalette = ({
                         ? "rgba(255, 255, 255, 0.08)"
                         : "rgba(0, 0, 0, 0.07)",
                       boxShadow: "none",
-                      transform: "scale(1.05)",
+                      transform: "scale(1.08)",
                     },
                   }}
                 >

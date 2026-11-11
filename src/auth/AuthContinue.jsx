@@ -1,6 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, Button, Typography, Stack, Avatar } from "@mui/material";
+import { Box, Button, Typography, Stack, Avatar, alpha } from "@mui/material";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { motion } from "framer-motion";
 import { useUser } from "../contexts/UserContext";
@@ -88,9 +88,9 @@ export default function AuthContinue({ haptic, activeTheme }) {
               src={avatarUrl}
               alt={displayName}
               sx={{
-                width: 96,
-                height: 96,
-                border: `3px solid ${accentColor}`,
+                width: 116,
+                height: 116,
+                border: `0px solid ${accentColor}`,
                 boxShadow: `0 0 28px ${accentColor}55`,
               }}
             />
@@ -193,7 +193,7 @@ export default function AuthContinue({ haptic, activeTheme }) {
               boxShadow: "0 4px 18px rgba(255, 255, 255, 0.25)",
               transition: "background-color 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease",
               "&:hover": {
-                backgroundColor: "rgba(255, 255, 255, 0.9)",
+                backgroundColor: alpha(primaryBg, 0.9),
                 boxShadow: "0 6px 24px rgba(255, 255, 255, 0.35)",
               },
             }}

@@ -1,3 +1,4 @@
+import { notifyTripChecklist, notifyTripTimeline, notifyTripStatus } from "../services/notificationService";
 import React, { useEffect, useState } from "react";
 import {
     Box,
@@ -654,6 +655,7 @@ const normalizedContributors = rawContributors.length > 0
     const addTask = async () => {
         if (!newTask?.trim()) return;
         await addDoc(collection(db, `trips/${id}/checklist`), { text: newTask.trim(), completed: false });
+        notifyTripChecklist({ id, ...trip }, newTask.trim(), auth.currentUser, "added").catch(() => {});
         setNewTask("");
     };
 
@@ -706,6 +708,7 @@ const normalizedContributors = rawContributors.length > 0
                 revealAt: newEvent.revealAt || null,
             };
             await addDoc(collection(db, `trips/${id}/timeline`), eventData);
+            notifyTripTimeline({ id, ...trip }, eventData.title, auth.currentUser, "added").catch(() => {});
             setNewEvent({ title: "", time: getCurrentDate() + "T" + getCurrentTime(), note: "" });
             setTimelineDrawerOpen(false);
             setSnackbar({ open: true, message: eventData.surprise ? "Surprise timeline added secretly!" : "Timeline event added successfully!" });
@@ -1059,6 +1062,7 @@ Return strictly raw JSON format without markdown preamble:
     const toggleTask = async (task) => {
         try {
             await updateDoc(doc(db, `trips/${id}/checklist`, task.id), { completed: !task.completed });
+            notifyTripChecklist({ id, ...trip }, task.text, auth.currentUser, task.completed ? "uncompleted" : "completed").catch(() => {});
         } catch (err) {
             console.error(err);
         }
@@ -1067,6 +1071,7 @@ Return strictly raw JSON format without markdown preamble:
     const toggleEventCompleted = async (event) => {
         try {
             await updateDoc(doc(db, `trips/${id}/timeline`, event.id), { completed: !event.completed });
+            notifyTripTimeline({ id, ...trip }, event.title, auth.currentUser, event.completed ? "marked pending" : "completed").catch(() => {});
         } catch (err) {
             console.error(err);
         }

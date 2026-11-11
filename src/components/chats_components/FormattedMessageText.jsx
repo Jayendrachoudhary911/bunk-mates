@@ -402,13 +402,11 @@ const renderRichInline = (text, isDark, onLinkClick, depth = 0, keyPrefix = "ric
               bgcolor: isDark
                 ? "rgba(0, 183, 255, 0.16)"
                 : "rgba(2, 136, 209, 0.12)",
-              border: `1px solid ${
-                isDark ? "rgba(0, 183, 255, 0.3)" : "rgba(2, 136, 209, 0.25)"
-              }`,
+              border: "none",
               fontWeight: 700,
-              px: 0.7,
-              py: 0.1,
-              borderRadius: "6px",
+              px: 0.8,
+              py: 0.2,
+              borderRadius: "8px",
               mx: 0.2,
               fontSize: "0.88rem",
               letterSpacing: 0.2,

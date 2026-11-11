@@ -1,3 +1,4 @@
+// src/components/chats_components/ImageUploadCropperModal.jsx
 import React, { useState, useCallback } from "react";
 import {
   Dialog,
@@ -8,11 +9,14 @@ import {
   TextField,
   Tooltip,
 } from "@mui/material";
-import CloseIcon from "@mui/icons-material/Close";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import CropIcon from "@mui/icons-material/Crop";
-import RotateIcon from "@mui/icons-material/RotateRight";
+import RotateRightRoundedIcon from "@mui/icons-material/RotateRightRounded";
 import LooksOneRoundedIcon from "@mui/icons-material/LooksOneRounded";
+import SendRoundedIcon from "@mui/icons-material/SendRounded";
 import Cropper from "react-easy-crop";
+import { motion } from "framer-motion";
 
 const ImageUploadCropperModal = ({
   open,
@@ -28,8 +32,18 @@ const ImageUploadCropperModal = ({
   const [currentImage, setCurrentImage] = useState(imageDataUri);
   const [textOverlay, setTextOverlay] = useState("");
   const [isViewOnce, setIsViewOnce] = useState(false);
+  const [imageAspect, setImageAspect] = useState(4 / 5);
 
+  // Load image natural dimensions to determine initial aspect ratio (portrait vs landscape)
   React.useEffect(() => {
+    if (!imageDataUri) return;
+    const img = new Image();
+    img.src = imageDataUri;
+    img.onload = () => {
+      if (img.width && img.height) {
+        setImageAspect(img.width / img.height);
+      }
+    };
     setCurrentImage(imageDataUri);
     setCropMode(false);
     setRotation(0);
@@ -48,6 +62,14 @@ const ImageUploadCropperModal = ({
     onClose();
   };
 
+  if (!open || !currentImage) return null;
+
+  // Determine if rotation is 90 or 270 degrees (swaps horizontal/vertical axes)
+  const isSideways = rotation === 90 || rotation === 270;
+  
+  // Calculate effective aspect ratio considering rotation
+  const effectiveAspect = isSideways ? 1 / imageAspect : imageAspect;
+
   return (
     <Dialog
       open={open}
@@ -55,192 +77,272 @@ const ImageUploadCropperModal = ({
       fullScreen
       PaperProps={{
         sx: {
-          bgcolor: "rgba(10, 10, 10, 0.95)",
-          backdropFilter: "blur(20px)",
+          bgcolor: "#0c0c0c",
           color: "#fff",
           display: "flex",
           flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          p: 2,
+          justifyContent: "space-between",
+          boxSizing: "border-box",
+          p: 0,
+          m: 0,
+          width: "100vw",
+          height: "100vh",
+          overflow: "hidden",
+          border: 0,
+          borderRadius: 0,
         },
       }}
     >
-      <Box sx={{ position: "absolute", top: 16, right: 16, zIndex: 10 }}>
-        <IconButton onClick={onClose} sx={{ color: "#fff" }}>
-          <CloseIcon />
-        </IconButton>
-      </Box>
-
+      {/* ─── Top Bar ─── */}
       <Box
         sx={{
           width: "100%",
-          maxWidth: 620,
+          boxSizing: "border-box",
           display: "flex",
-          flexDirection: "column",
           alignItems: "center",
+          justifyContent: "space-between",
+          px: { xs: 2, sm: 3 },
+          py: 2,
+          flexShrink: 0,
         }}
       >
-        <Typography variant="h6" sx={{ mb: 2, fontWeight: 700 }}>
-          Preview & Send Photo
-        </Typography>
-
-        {cropMode ? (
-          <Box
+        {/* Left: Close & Title */}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+          <Typography
             sx={{
-              position: "relative",
-              width: "100%",
-              height: 380,
-              borderRadius: "16px",
-              overflow: "hidden",
-              mb: 2,
+              fontSize: "0.95rem",
+              fontWeight: 650,
+              color: "#fff",
+              letterSpacing: "-0.01em",
             }}
           >
+            Preview & Send
+          </Typography>
+        </Box>
+
+        {/* Right: Delete, Rotate, Crop Icons */}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Tooltip title="Discard">
+            <IconButton
+              onClick={onClose}
+              size="small"
+              sx={{
+                color: "rgba(255, 255, 255, 0.85)",
+                bgcolor: "rgba(255, 255, 255, 0.06)",
+                p: 1,
+                borderRadius: "50%",
+                "&:hover": { bgcolor: "rgba(239, 68, 68, 0.2)", color: "#f87171" },
+                transition: "all 0.2s ease",
+              }}
+            >
+              <DeleteOutlineRoundedIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+
+          <Tooltip title="Rotate 90°">
+            <IconButton
+              onClick={handleRotate}
+              size="small"
+              sx={{
+                color: "rgba(255, 255, 255, 0.85)",
+                bgcolor: "rgba(255, 255, 255, 0.06)",
+                p: 1,
+                borderRadius: "50%",
+                "&:hover": { bgcolor: "rgba(255, 255, 255, 0.12)" },
+              }}
+            >
+              <RotateRightRoundedIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+
+          <Tooltip title={cropMode ? "Done Cropping" : "Crop"}>
+            <IconButton
+              onClick={() => setCropMode((prev) => !prev)}
+              size="small"
+              sx={{
+                color: cropMode ? "#00b7ff" : "rgba(255, 255, 255, 0.85)",
+                bgcolor: cropMode ? "rgba(0, 183, 255, 0.15)" : "rgba(255, 255, 255, 0.06)",
+                p: 1,
+                borderRadius: "50%",
+                "&:hover": { bgcolor: "rgba(255, 255, 255, 0.12)" },
+              }}
+            >
+              <CropIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+
+          <Tooltip title="Close">
+            <IconButton
+              onClick={onClose}
+              size="small"
+              sx={{
+                color: "rgba(255, 255, 255, 0.85)",
+                bgcolor: "rgba(255, 255, 255, 0.06)",
+                p: 1,
+                borderRadius: "50%",
+                "&:hover": { bgcolor: "rgba(255, 255, 255, 0.12)" },
+              }}
+            >
+              <CloseRoundedIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Box>
+      </Box>
+
+      {/* ─── Central Image / Cropper Stage (Fully Adaptive Stage) ─── */}
+      <Box
+        sx={{
+          flex: 1,
+          width: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          position: "relative",
+          px: 2,
+          py: 1,
+          minHeight: 0,
+          overflow: "hidden",
+        }}
+      >
+        <Box
+          component={motion.div}
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.2 }}
+          sx={{
+            position: "relative",
+            width: "100%",
+            maxWidth: isSideways ? "68vh" : "620px",
+            height: "100%",
+            maxHeight: "68vh",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            borderRadius: "20px",
+            overflow: "hidden",
+          }}
+        >
+          {cropMode ? (
             <Cropper
               image={currentImage}
               crop={crop}
               zoom={zoom}
               rotation={rotation}
-              aspect={4 / 3}
+              aspect={effectiveAspect}
               onCropChange={setCrop}
               onZoomChange={setZoom}
               onCropComplete={onCropComplete}
             />
-          </Box>
-        ) : (
-          <Box
-            sx={{
-              position: "relative",
-              width: "100%",
-              maxHeight: "52vh",
-              display: "flex",
-              justifyContent: "center",
-              mb: 2,
-            }}
-          >
-            <img
+          ) : (
+            <motion.img
               src={currentImage}
               alt="preview"
+              animate={{ rotate: rotation }}
+              transition={{ duration: 0.2 }}
               style={{
                 maxWidth: "100%",
-                maxHeight: "52vh",
-                borderRadius: "16px",
+                maxHeight: "100%",
+                width: "auto",
+                height: "auto",
                 objectFit: "contain",
-                transform: `rotate(${rotation}deg)`,
-                transition: "transform 0.2s ease",
+                borderRadius: "16px",
+                userSelect: "none",
               }}
             />
-          </Box>
-        )}
-
-        {/* Toolbar */}
-        <Box sx={{ display: "flex", gap: 1.5, mb: 2 }}>
-          <Button
-            variant="outlined"
-            size="small"
-            onClick={() => setCropMode((prev) => !prev)}
-            startIcon={<CropIcon />}
-            sx={{
-              color: "#fff",
-              borderColor: "rgba(255,255,255,0.2)",
-              borderRadius: "20px",
-              textTransform: "none",
-            }}
-          >
-            {cropMode ? "Done" : "Crop"}
-          </Button>
-
-          <Button
-            variant="outlined"
-            size="small"
-            onClick={handleRotate}
-            startIcon={<RotateIcon />}
-            sx={{
-              color: "#fff",
-              borderColor: "rgba(255,255,255,0.2)",
-              borderRadius: "20px",
-              textTransform: "none",
-            }}
-          >
-            Rotate
-          </Button>
-
-          <Tooltip title={isViewOnce ? "Photo set to view once (click to turn off)" : "Set photo to view once (disappears after recipient views it)"}>
-            <Button
-              variant={isViewOnce ? "contained" : "outlined"}
-              size="small"
-              onClick={() => setIsViewOnce((prev) => !prev)}
-              startIcon={<LooksOneRoundedIcon sx={{ fontSize: 18 }} />}
-              sx={{
-                color: "#fff",
-                bgcolor: isViewOnce ? "#00b7ff" : "transparent",
-                borderColor: isViewOnce ? "#00b7ff" : "rgba(255,255,255,0.25)",
-                borderRadius: "20px",
-                textTransform: "none",
-                fontWeight: isViewOnce ? 700 : 500,
-                boxShadow: isViewOnce ? "0 0 14px rgba(0, 183, 255, 0.5)" : "none",
-                "&:hover": {
-                  bgcolor: isViewOnce ? "#009bd9" : "rgba(255,255,255,0.08)",
-                },
-              }}
-            >
-              {isViewOnce ? "1 Time View" : "View Once"}
-            </Button>
-          </Tooltip>
+          )}
         </Box>
+      </Box>
 
-        {/* Optional caption */}
-        <TextField
-          value={textOverlay}
-          onChange={(e) => setTextOverlay(e.target.value)}
-          placeholder="Add a caption..."
-          fullWidth
-          variant="outlined"
-          InputProps={{
-            sx: {
-              borderRadius: "16px",
-              bgcolor: "rgba(255, 255, 255, 0.08)",
-              color: "#fff",
-              "& fieldset": { border: "none" },
-            },
+      {/* ─── Bottom Action Bar (Thumbnail Tray & Caption Input) ─── */}
+      <Box
+        sx={{
+          width: "100%",
+          maxWidth: "480px",
+          mx: "auto",
+          boxSizing: "border-box",
+          display: "flex",
+          flexDirection: "column",
+          gap: 1.5,
+          p: { xs: 2, sm: 3 },
+          flexShrink: 0,
+        }}
+      >
+
+        {/* Caption & Send Container */}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            width: "100%",
+            boxSizing: "border-box",
           }}
-          sx={{ mb: 2.5 }}
-        />
-
-        {/* Action buttons */}
-        <Box sx={{ display: "flex", gap: 2, width: "100%" }}>
-          <Button
+        >
+          <TextField
+            value={textOverlay}
+            onChange={(e) => setTextOverlay(e.target.value)}
+            placeholder="Add a caption..."
             fullWidth
             variant="outlined"
-            onClick={onClose}
-            sx={{
-              py: 1.2,
-              borderRadius: "16px",
-              borderColor: "rgba(255,255,255,0.2)",
-              color: "#fff",
-              textTransform: "none",
-              fontWeight: 600,
+            InputProps={{
+              sx: {
+                borderRadius: "99px",
+                bgcolor: "rgba(41, 41, 41, 0.85)",
+                color: "#fff",
+                fontSize: "0.9rem",
+                pl: 2.5,
+                pr: 1,
+                border: "0px solid rgba(255, 255, 255, 0.08)",
+                "& fieldset": { border: "none" },
+                "&.Mui-focused": {
+                  borderColor: "rgba(255, 255, 255, 0.15)",
+                },
+              },
             }}
-          >
-            Cancel
-          </Button>
+          />
 
-          <Button
-            fullWidth
+                <Tooltip title={isViewOnce ? "View once active" : "Set view once"}>
+                  <IconButton
+                    variant="contained"
+                    onClick={() => setIsViewOnce((prev) => !prev)}
+                    sx={{
+                      color: isViewOnce ? "#000000" : "rgb(255, 255, 255)",
+                      bgcolor: isViewOnce ? "rgb(255, 255, 255)" : "rgba(255, 255, 255, 0.15)",
+                      borderRadius: 8,
+                      p: 1.75,
+                      width: "fit-content",
+                      minWidth: 0,
+                      textTransform: "none",
+                      fontSize: "0.85rem",
+                      fontWeight: 600,
+                      "&:hover": { bgcolor: isViewOnce ? "rgba(222, 222, 222, 0.88)" : "rgba(255, 255, 255, 0.1)" }
+                    }}
+                  >
+                    <LooksOneRoundedIcon sx={{ fontSize: "1.5rem !important" }} />
+                  </IconButton>
+                </Tooltip>
+
+          <IconButton
             variant="contained"
             onClick={handleSend}
             sx={{
-              py: 1.2,
-              borderRadius: "16px",
-              bgcolor: "#00b7ff",
-              color: "#fff",
+              borderRadius: "99px",
+              bgcolor: "#fff",
+              color: "#000",
               textTransform: "none",
-              fontWeight: 600,
-              "&:hover": { bgcolor: "#009bd9" },
+              fontSize: "0.9rem",
+              fontWeight: 750,
+              flexShrink: 0,
+              p: 1.75,
+              boxShadow: "none",
+              "&:hover": {
+                bgcolor: "#e2e2e2",
+              },
+              transition: "all 0.2s ease",
             }}
           >
-            Send Photo
-          </Button>
+            <SendRoundedIcon sx={{ fontSize: "1.3rem !important" }} />
+          </IconButton>
         </Box>
       </Box>
     </Dialog>

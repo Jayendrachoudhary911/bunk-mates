@@ -3,6 +3,7 @@ import React from "react";
 import { Box, useTheme, useMediaQuery } from "@mui/material";
 import DesktopSidebar from "./DesktopSidebar";
 import DesktopPanel from "./DesktopPanel";
+import FloatingNoteEditor from "../notes_components/FloatingNoteEditor";
 import { useDesktopPanel } from "../contexts/DesktopPanelContext";
 import { useThemeToggle } from "../contexts/ThemeToggleContext";
 import { useLocation } from "react-router-dom";
@@ -218,6 +219,7 @@ const DesktopWorkspace = ({ children }) => {
           </DesktopPanel>
         )}
       </Box>
+      {!isAuthRoute && isDesktop && <FloatingNoteEditor />}
     </Box>
   );
 };

@@ -1,8 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, Button, Typography, Stack, Divider, alpha } from "@mui/material";
 import MailOutlineIcon from "@mui/icons-material/MailOutline";
+import PersonAddOutlinedIcon from "@mui/icons-material/PersonAddOutlined";
 import { motion } from "framer-motion";
+import QrLoginPanel from "../components/auth/QrLoginPanel";
+import { db } from "../firebase";
+import { doc, setDoc } from "firebase/firestore";
 
 export const GoogleColoredIcon = () => (
   <svg
@@ -67,6 +71,23 @@ export default function AuthWelcome({
   activeTheme,
 }) {
   const navigate = useNavigate();
+  const [showQrLogin, setShowQrLogin] = useState(false);
+
+    const handleQrSuccess = async (authenticatedUser) => {
+      try {
+        sessionStorage.setItem("bunkmates_auth_welcome", "true");
+        if (authenticatedUser?.uid) {
+          // Preserve user profile, update only non-destructive lastLogin metadata
+          await setDoc(
+            doc(db, "users", authenticatedUser.uid),
+            { lastLogin: new Date().toISOString() },
+            { merge: true }
+          ).catch((err) => console.warn("Could not update lastLogin metadata:", err));
+        }
+      } finally {
+        navigate("/auth/continue");
+      }
+    };
 
   const primaryBg = activeTheme?.light?.bg || "#D7E3FF";
 
@@ -108,75 +129,12 @@ export default function AuthWelcome({
           </Box>
         </motion.div>
 
-        {/* LOGIN WITH EMAIL */}
-        <motion.div
-          variants={itemVariants}
-          whileHover={{ scale: 1.015 }}
-          whileTap={{ scale: 0.985 }}
-          style={{ willChange: "transform" }}
-        >
-          <Button
-            fullWidth
-            startIcon={<MailOutlineIcon sx={{ fontSize: 19 }} />}
-            onClick={() => {
-              if (haptic) haptic(15);
-              navigate("/auth/login");
-            }}
-            sx={{
-              backgroundColor: primaryBg,
-              color: "#000000",
-              borderRadius: "28px",
-              py: 1.5,
-              fontWeight: 800,
-              fontSize: "0.85rem",
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-              boxShadow: "0 4px 18px rgba(255, 255, 255, 0.09)",
-              transition: "background-color 0.25s ease, box-shadow 0.25s ease",
-              "&:hover": {
-                backgroundColor: alpha(primaryBg, 0.9),
-                boxShadow: "0 6px 24px rgba(255, 255, 255, 0.16)",
-              },
-            }}
-          >
-            LOGIN WITH EMAIL
-          </Button>
-        </motion.div>
-
-        {/* CREATE NEW ACCOUNT */}
-        <motion.div
-          variants={itemVariants}
-          whileHover={{ scale: 1.015 }}
-          whileTap={{ scale: 0.985 }}
-          style={{ willChange: "transform" }}
-        >
-          <Button
-            fullWidth
-            startIcon={<MailOutlineIcon sx={{ fontSize: 19 }} />}
-            onClick={() => {
-              if (haptic) haptic(15);
-              navigate("/auth/signup");
-            }}
-            sx={{
-              backgroundColor: "#ffffff11",
-              color: "#ffffff",
-              boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)',
-              borderRadius: "28px",
-              py: 1.45,
-              fontWeight: 800,
-              fontSize: "0.85rem",
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-              transition: "border-color 0.25s ease, background-color 0.25s ease",
-              "&:hover": {
-                borderColor: "rgba(255, 255, 255, 0.6)",
-                backgroundColor: "rgba(255, 255, 255, 0.08)",
-              },
-            }}
-          >
-            CREATE NEW ACCOUNT
-          </Button>
-        </motion.div>
+      <QrLoginPanel
+        onSuccess={handleQrSuccess}
+        onBackToConventional={() => setShowQrLogin(false)}
+        activeTheme={activeTheme}
+        haptic={haptic}
+      />
 
         {/* Divider */}
         <motion.div variants={itemVariants}>
@@ -194,41 +152,125 @@ export default function AuthWelcome({
           </Divider>
         </motion.div>
 
-        {/* CONTINUE WITH GOOGLE */}
-        <motion.div
-          variants={itemVariants}
-          whileHover={{ scale: 1.015 }}
-          whileTap={{ scale: 0.985 }}
-          style={{ willChange: "transform" }}
-        >
-          <Button
-            fullWidth
-            onClick={() => {
-              if (haptic) haptic(15);
-              if (onGoogleLogin) onGoogleLogin();
-            }}
-            disabled={loading}
-            sx={{
-              backgroundColor: primaryBg,
-              color: "#000000",
-              borderRadius: "28px",
-              py: 1.5,
-              fontWeight: 800,
-              fontSize: "0.85rem",
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-              boxShadow: "0 4px 18px rgba(255, 255, 255, 0.09)",
-              transition: "background-color 0.25s ease, box-shadow 0.25s ease",
-              "&:hover": {
-                backgroundColor: alpha(primaryBg, 0.9),
-                boxShadow: "0 6px 24px rgba(255, 255, 255, 0.16)",
-              },
-            }}
-          >
-            <GoogleColoredIcon />
-            CONTINUE WITH GOOGLE
-          </Button>
-        </motion.div>
+{/* AUTHENTICATION BUTTONS ROW (3X SIDE-BY-SIDE) */}
+<Stack 
+  direction="row" 
+  spacing={1.5} 
+  sx={{ width: "100%", alignItems: "stretch" }}
+>
+  {/* LOGIN WITH EMAIL */}
+  <motion.div
+    variants={itemVariants}
+    whileHover={{ scale: 1.02 }}
+    whileTap={{ scale: 0.98 }}
+    style={{ flex: 1, willChange: "transform" }}
+  >
+    <Button
+      fullWidth
+      startIcon={<MailOutlineIcon sx={{ fontSize: { xs: 16, sm: 19 } }} />}
+      onClick={() => {
+        if (haptic) haptic(15);
+        navigate("/auth/login");
+      }}
+      sx={{
+        height: "100%",
+        backgroundColor: primaryBg,
+        color: "#000000",
+        borderRadius: 8,
+        py: { xs: 1.2, sm: 1.5 },
+        px: 1,
+        fontWeight: 800,
+        fontSize: { xs: "0.65rem", sm: "0.75rem" },
+        textTransform: "uppercase",
+        letterSpacing: "0.03em",
+        boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)',
+        transition: "background-color 0.25s ease, box-shadow 0.25s ease",
+        "&:hover": {
+          backgroundColor: alpha(primaryBg, 0.9),
+          boxShadow: "0 6px 24px rgba(255, 255, 255, 0.16)",
+        },
+      }}
+    >
+      EMAIL
+    </Button>
+  </motion.div>
+
+  {/* CREATE NEW ACCOUNT */}
+  <motion.div
+    variants={itemVariants}
+    whileHover={{ scale: 1.02 }}
+    whileTap={{ scale: 0.98 }}
+    style={{ flex: 1, willChange: "transform" }}
+  >
+    <Button
+      fullWidth
+      startIcon={<PersonAddOutlinedIcon sx={{ fontSize: { xs: 16, sm: 19 } }} />}
+      onClick={() => {
+        if (haptic) haptic(15);
+        navigate("/auth/signup");
+      }}
+      sx={{
+        height: "100%",
+        backgroundColor: primaryBg,
+        color: "#000000",
+        border: "0px solid rgba(255, 255, 255, 0.15)",
+        boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)',
+        borderRadius: 8,
+        py: { xs: 1.2, sm: 1.5 },
+        px: 1,
+        fontWeight: 800,
+        fontSize: { xs: "0.62rem", sm: "0.72rem" },
+        textTransform: "uppercase",
+        letterSpacing: "0.03em",
+        transition: "border-color 0.25s ease, background-color 0.25s ease",
+        "&:hover": {
+          boxShadow: "0 6px 24px rgba(255, 255, 255, 0.16)",
+          backgroundColor: alpha(primaryBg, 0.9),
+        },
+      }}
+    >
+      SIGN UP
+    </Button>
+  </motion.div>
+
+  {/* CONTINUE WITH GOOGLE */}
+  <motion.div
+    variants={itemVariants}
+    whileHover={{ scale: 1.02 }}
+    whileTap={{ scale: 0.98 }}
+    style={{ flex: 1, willChange: "transform" }}
+  >
+    <Button
+      fullWidth
+      startIcon={<GoogleColoredIcon />}
+      onClick={() => {
+        if (haptic) haptic(15);
+        if (onGoogleLogin) onGoogleLogin();
+      }}
+      disabled={loading}
+      sx={{
+        height: "100%",
+        backgroundColor: "#ffffff11",
+        color: "#ffffff",
+        borderRadius: 8,
+        py: { xs: 1.2, sm: 1.5 },
+        px: 1,
+        fontWeight: 800,
+        fontSize: { xs: "0.65rem", sm: "0.75rem" },
+        textTransform: "uppercase",
+        letterSpacing: "0.03em",
+        boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)',
+        transition: "background-color 0.25s ease, box-shadow 0.25s ease",
+        "&:hover": {
+          backgroundColor: "rgba(255, 255, 255, 0.12)",
+        },
+      }}
+    >
+      GOOGLE
+    </Button>
+  </motion.div>
+</Stack>
+
       </Stack>
     </motion.div>
   );

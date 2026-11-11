@@ -13,8 +13,6 @@ import { Search } from "../icons";
 import FloatingSearch from "../elements/FloatingSearch";
 import { HomeSkullLoader, PlacesGridSkullLoader } from "../components/loaders/SkullSkeletonLoader";
 import {
-  AppBar,
-  Toolbar,
   Typography,
   Container,
   Box,
@@ -50,6 +48,11 @@ import UpcomingTripsAlerts from "../components/home_components/UpcomingTripsAler
 import RemindersGlimpse from "../components/home_components/RemindersGlimpse";
 import ExploreAndTripsDashboard from "../components/home_components/ExploreAndTripsDashboard";
 import SavedTripsView from "../components/home_components/SavedTripsView";
+import AirbnbSearchBar from "../components/home_components/AirbnbSearchBar";
+import RotatingSearchButton from "../components/home_components/RotatingSearchButton";
+import FeaturedPlaces from "../components/home_components/FeaturedPlaces";
+import YourTripsHorizontalScroll from "../components/home_components/YourTripsHorizontalScroll";
+import ExplorePlacesGrid from "../components/home_components/ExplorePlacesGrid";
 import { drawerBackdropSx, drawerPaperSx, glassIconBtnSx, DrawerHandle } from "../theme/designSystem"; 
 
 const WEATHER_STORAGE_KEY = "bunkmate_weather";
@@ -895,224 +898,150 @@ const Home = () => {
     return null;
   }
 
-  return (
-    <ThemeProvider theme={theme}>
-      <BetaAccessGuard>
-        <Box
+  // ─── HELPER RENDERERS FOR MOBILE AND DESKTOP LAYOUTS ───
+  const renderGreetings = (isMobile = false) => (
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        mb: 1.5,
+        px: isMobile ? 0 : 0.5,
+        userSelect: "none",
+      }}
+    >
+      <Box>
+        <Typography
+          variant="h5"
           sx={{
+            fontSize: { xs: "0.95rem", sm: "1.1rem", md: "1.2rem" },
+            letterSpacing: 0.3,
+            color: textColor + "ac",
             display: "flex",
-            minHeight: "100vh",
-            flexDirection: { xs: 'column', lg: 'row' },
-            backgroundColor: mode === "dark" ? "#0c0c0c" : "#f1f1f1",
-            color: mode === "dark" ? "#fff" : "#000",
+            alignItems: "center",
+            gap: 1,
+            lineHeight: 1.2,
+            animation: "fadeSlideIn 0.7s ease",
           }}
         >
-          <Box sx={{ flexGrow: 1, display: "flex", flexDirection: "column" }}>
-            <AppBar
-              position="absolute"
-              elevation={0}
-              sx={{
-                top: { xs: 45, lg: 35 },
-                transition: "all 0.45s cubic-bezier(.4,0,.2,1)",
-                background: "transparent",
-                boxShadow: "none",
-                py: 0,
-                zIndex: 1200,
-                borderRadius: 28,
-              }}
-            >
-              <Toolbar
-                sx={{
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  px: { xs: 3, lg: 5 },
-                  py: 1,
-                  minHeight: 64,
-                }}
-              >
-                <Typography
-                  variant="h6"
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 1,
-                    fontWeight: 700,
-                    color: textColor,
-                    userSelect: "none",
-                  }}
-                >
-                  <Box sx={{ display: "flex", flexDirection: "row", gap: 0.6, color: textColor }}>
-                    <Box>
-                      <Typography
-                        variant="h5"
-                        sx={{
-                          fontSize: { xs: "1rem", sm: "1.3rem" },
-                          letterSpacing: 0.3,
-                          color: textColor + "ac",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 1,
-                          animation: "fadeSlideIn 0.7s ease",
-                        }}
-                      >
-                        {getGreeting()},
-                      </Typography>
-                      <Typography
-                        variant="inherit"
-                        sx={{
-                          fontSize: { xs: "1.2rem", sm: "1.3rem" },
-                          fontWeight: "bold",
-                          lineHeight: 1.15,
-                          color: textColor,
-                        }}
-                      >
-                        {userData.name || "Explorer"}
-                      </Typography>
-                    </Box>
-                  </Box>
-                </Typography>
+          {getGreeting()},
+        </Typography>
+        <Typography
+          variant="inherit"
+          sx={{
+            fontSize: { xs: "1.25rem", sm: "1.45rem", md: "1.65rem" },
+            fontWeight: "bold",
+            lineHeight: 1.2,
+            color: textColor,
+            letterSpacing: "-0.01em",
+          }}
+        >
+          {userData.name || "Explorer"}
+        </Typography>
+      </Box>
 
-                {!isSmallScreen && (
-                  <Button
-                    onClick={() => navigate('/search')}
-                    startIcon={<Search />}
-                    sx={{
-                      width: 400,
-                      justifyContent: "flex-start",
-                      borderRadius: 8,
-                      py: 1,
-                      px: 2,
-                      backgroundColor: mode === "dark" ? "#ffffff08" : "#00000005",
-                      color: "text.secondary",
-                      textTransform: "none",
-                      border: "1px solid rgba(255,255,255,0.1)",
-                      '&:hover': { backgroundColor: mode === "dark" ? "#ffffff12" : "#00000008" }
-                    }}
-                  >
-                    Search Exploration...
-                  </Button>
-                )}
+      <Box
+        sx={{
+          transition: "transform 0.3s ease",
+          backgroundColor: mode === "dark" ? "#f1f1f108" : "#0c0c0c08",
+          backdropFilter: "blur(120px)",
+          WebkitBackdropFilter: "blur(120px)",
+          color: textColor,
+          borderRadius: "50%",
+          boxShadow:
+            mode === "dark"
+              ? `
+                inset 0 1px 1px rgba(255, 255, 255, 0.11),
+                inset 0 -1px 1px rgba(255, 255, 255, 0.07),
+                0 1px 0px rgba(0,0,0,0.1)
+              `
+              : `
+                inset 0 1px 1px rgba(255,255,255,0.8),
+                inset 0 -1px 1px rgba(0,0,0,0.1),
+                0 1px 0px rgba(0,0,0,0.1)
+              `,
+          p: 1.2,
+          border: mode === "dark" ? "1px solid #ffffff15" : "1px solid #00000008",
+          "&:hover": { transform: "scale(1.05)" },
+        }}
+      >
+        <Notifications sx={{ color: textColor }} />
+      </Box>
+    </Box>
+  );
 
-                {isSmallScreen && (
-                  <Box
-                    sx={{
-                      transition: "transform 0.3s ease",
-                      backgroundColor: mode === "dark" ? "#f1f1f102" : "#0c0c0c11",
-                      backdropFilter: "blur(120px)",
-                      WebkitBackdropFilter: "blur(120px)",
-                      color: textColor,
-                      borderRadius: "50%",
-                      boxShadow: 
-                        mode === "dark"
-                          ? `
-                            inset 0 1px 1px rgba(255, 255, 255, 0.11),
-                            inset 0 -1px 1px rgba(255, 255, 255, 0.07),
-                            0 1px 0px rgba(0,0,0,0.1)
-                          `
-                          : `
-                            inset 0 1px 1px rgba(255,255,255,0.8),
-                            inset 0 -1px 1px rgba(0,0,0,0.1),
-                            0 1px 0px rgba(0,0,0,0.1)
-                          `,
-                      p: 1.2,
-                      border: mode === "dark" ? "0px solid #ffffff46" : "0px solid #ffffff00",
-                      "&:hover": { transform: "scale(1.05)" },
-                    }}
-                  >
-                    <Notifications sx={{ color: textColor }} />
-                  </Box>
-                )}
-              </Toolbar>
-            </AppBar>
+  const renderWeatherAndAQI = (isMobile = false) => (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "flex-start",
+        flexDirection: "row",
+        justifyContent: "space-between",
+        flexWrap: "wrap",
+        gap: 1.5,
+        borderRadius: 3,
+        pt: 0.5,
+        pb: 1,
+        px: { xs: 0, sm: 1 },
+        animation: `${fadeIn} 0.7s`,
+        zIndex: 3,
+        position: "relative",
+      }}
+    >
+      <WeatherWidget
+        weather={weather}
+        weatherLoading={weatherLoading}
+        mode={mode}
+        textColor={textColor}
+        theme={theme}
+      />
 
-            <Box
-              sx={{
-                zIndex: 1,
-                mb: 2,
-                color: textColor,
-              }}
-            >
-              <Container
-                maxWidth="lg"
-                sx={{
-                  pt: 10,
-                  pb: 2,
-                  position: "relative",
-                  zIndex: 3,
-                  background: mode === "dark" ? 'linear-gradient(to top, #00000000 0%, #003c6e50 50%, #00345e84 100%)': 'linear-gradient(to top, #00000000 0%, #5eb7ff84 50%, #5eb7ff84 100%)',
-                }}
-              >
-                <Box
-                  sx={{
-                    display: "flex",
-                    alignItems: "flex-start",
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                    flexWrap: "wrap",
-                    gap: 1.5,
-                    borderRadius: 3,
-                    pt: { xs: 8, md: 10 },
-                    pb: 1,
-                    px: { xs: 0, sm: 1 },
-                    animation: `${fadeIn} 0.7s`,
-                    zIndex: 3,
-                    position: "relative",
-                  }}
-                >
-                  <WeatherWidget
-                    weather={weather}
-                    weatherLoading={weatherLoading}
-                    mode={mode}
-                    textColor={textColor}
-                    theme={theme}
-                  />
+      <AQIWidget
+        aqiData={aqiData}
+        mode={mode}
+      />
+    </Box>
+  );
 
-                  <AQIWidget
-                    aqiData={aqiData}
-                    mode={mode}
-                  />
-                </Box>
+  const renderTripAlerts = (isMobile = false) => (
+    <Card
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        alignItems: "center",
+        p: 0,
+        mt: isMobile ? 2 : 1,
+        borderRadius: 8,
+        backgroundImage: "none",
+        backgroundColor: 'transparent',
+        color: mode === "dark" ? "#f5f5f5" : "#111",
+        boxShadow: mode === "dark" ? 'inset 0 1px 3px rgba(255, 255, 255, 0.08), inset 0 -1px 3px rgba(255, 255, 255, 0.02), 0 0px 0px rgba(0,0,0,0.1)' : 'inset 0 1px 8px rgba(0, 0, 0, 0.04), inset 0 -1px 8px rgba(0, 0, 0, 0.03), 0 0px 0px rgba(0,0,0,0.1)',
+        border: 'none',
+        width: "100%",
+        minWidth: 260,
+        maxWidth: isMobile ? 480 : "100%",
+        gap: 1,
+      }}
+    >
+      <OngoingTripsAlerts
+        ongoingAlerts={liveAlerts.ongoing}
+        tripGroupsMap={tripGroupsMap}
+        mode={mode}
+        navigate={navigate}
+      />
 
-                <Card
-                  sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    p: 0,
-                    mt: 2,
-                    borderRadius: 8,
-                    backgroundImage: "none",
-                    backgroundColor: 'transparent',
-                    color: mode === "dark" ? "#f5f5f5" : "#111",
-                    boxShadow: mode === "dark" ? 'inset 0 1px 3px rgba(255, 255, 255, 0.08), inset 0 -1px 3px rgba(255, 255, 255, 0.02), 0 0px 0px rgba(0,0,0,0.1)' : 'inset 0 1px 8px rgba(0, 0, 0, 0.04), inset 0 -1px 8px rgba(0, 0, 0, 0.03), 0 0px 0px rgba(0,0,0,0.1)',
-                    border: 'none',
-                    minWidth: 260,
-                    maxWidth: 480,
-                    gap: 1,
-                  }}
-                >
-                  <OngoingTripsAlerts
-                    ongoingAlerts={liveAlerts.ongoing}
-                    tripGroupsMap={tripGroupsMap}
-                    mode={mode}
-                    navigate={navigate}
-                  />
+      <UpcomingTripsAlerts
+        upcomingAlerts={liveAlerts.upcoming}
+        mode={mode}
+        isSmallScreen={isSmallScreen}
+      />
+    </Card>
+  );
 
-                  <UpcomingTripsAlerts
-                    upcomingAlerts={liveAlerts.upcoming}
-                    mode={mode}
-                    isSmallScreen={isSmallScreen}
-                  />
-                </Card>
-
-                {/* BunkMates App Shortcuts */}
-<Box sx={{ my: 2, mb: 0, px: 1.5 }}>
-
-
-  {(() => {
-    // Primary 3 actions visible directly in the 4x1 row
-    const primaryActions = [
+  const renderQuickTools = (isMobile = false) => {
+    const allTools = [
       {
         title: "Create Trip",
         icon: <CompassIcon />,
@@ -1131,61 +1060,282 @@ const Home = () => {
         color: "emerald",
         onClick: () => navigate("/explore"),
       },
-    ];
-
-    // All tools available inside the "More" drawer popup
-    const allTools = [
-      {
-        title: "Create Trip",
-        icon: <CompassIcon />,
-        color: "blue",
-        onClick: () => { setMoreToolsOpen(false); navigate("/trips/create"); },
-      },
-      {
-        title: "Notes",
-        icon: <NoteAltOutlinedIcon />,
-        color: "purple",
-        onClick: () => { setMoreToolsOpen(false); navigate("/notes"); },
-      },
-      {
-        title: "Explore",
-        icon: <GpsFixedOutlinedIcon />,
-        color: "emerald",
-        onClick: () => { setMoreToolsOpen(false); navigate("/explore"); },
-      },
       {
         title: "Expenses",
         icon: <ReceiptIcon />,
         color: "emerald",
-        onClick: () => { setMoreToolsOpen(false); navigate("/expenses"); },
+        onClick: () => navigate("/expenses"),
       },
       {
         title: "To-do list",
         icon: <CheckCircleOutlineIcon />,
         color: "amber",
-        onClick: () => { setMoreToolsOpen(false); navigate("/todos"); },
+        onClick: () => navigate("/todos"),
       },
       {
         title: "Invite friends",
         icon: <PersonAddAltOutlinedIcon />,
         color: "orange",
-        onClick: () => { setMoreToolsOpen(false); navigate("/friends"); },
+        onClick: () => navigate("/friends"),
       },
     ];
 
+    if (isMobile) {
+      // Mobile: 4x1 row grid with first 3 buttons + More button to open options drawer
+      const topThree = allTools.slice(0, 3);
+      const morePalette = M3_EXPRESSIVE_PALETTE.purple;
+
+      return (
+        <Box sx={{ my: 2, mb: 0, px: 1.5 }}>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+              gap: 1,
+              minWidth: 0,
+            }}
+          >
+            {topThree.map((action) => {
+              const palette = M3_EXPRESSIVE_PALETTE[action.color];
+              const colors = mode === "dark" ? palette.dark : palette.light;
+
+              return (
+                <Box
+                  key={action.title}
+                  component="div"
+                  role="button"
+                  tabIndex={0}
+                  onClick={action.onClick}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      action.onClick();
+                    }
+                  }}
+                  sx={{
+                    minWidth: 0,
+                    minHeight: 82,
+                    p: 0.8,
+                    boxSizing: "border-box",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 0.8,
+                    borderRadius: 5,
+                    cursor: "pointer",
+                    userSelect: "none",
+                    WebkitTapHighlightColor: "transparent",
+                    bgcolor: mode === "dark" ? "#f1f1f104" : `${palette.accent}10`,
+                    boxShadow: mode === "dark"
+                      ? "inset 0 1px 1px rgba(255, 255, 255, 0.08)"
+                      : "inset 0 1px 4px rgba(0, 0, 0, 0.04)",
+                    transition: "all 150ms ease",
+                    "&:hover": {
+                      bgcolor: mode === "dark" ? "rgba(255,255,255,0.055)" : "rgba(0,0,0,0.035)",
+                      transform: "translateY(-2px)",
+                    },
+                  }}
+                >
+                  <Box
+                    sx={{
+                      width: 42,
+                      height: 42,
+                      flexShrink: 0,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      borderRadius: 7,
+                      bgcolor: mode === "dark" ? `${palette.accent}20` : `${palette.accent}80`,
+                      color: mode === "dark" ? palette.accent : colors.onContainer,
+                      "& .MuiSvgIcon-root": { fontSize: 22 },
+                    }}
+                  >
+                    {action.icon}
+                  </Box>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      width: "100%",
+                      minWidth: 0,
+                      textAlign: "center",
+                      fontSize: "0.7rem",
+                      lineHeight: 1.2,
+                      fontWeight: 600,
+                      color: textColor,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {action.title}
+                  </Typography>
+                </Box>
+              );
+            })}
+
+            {/* 4th: More button to open quick action options drawer */}
+            <Box
+              component="div"
+              role="button"
+              tabIndex={0}
+              onClick={() => setMoreToolsOpen(true)}
+              sx={{
+                minWidth: 0,
+                minHeight: 82,
+                p: 0.8,
+                boxSizing: "border-box",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 0.8,
+                borderRadius: 5,
+                cursor: "pointer",
+                userSelect: "none",
+                WebkitTapHighlightColor: "transparent",
+                bgcolor: mode === "dark" ? "#f1f1f104" : `${morePalette.accent}10`,
+                boxShadow: mode === "dark"
+                  ? "inset 0 1px 1px rgba(255, 255, 255, 0.08)"
+                  : "inset 0 1px 4px rgba(0, 0, 0, 0.04)",
+                transition: "all 150ms ease",
+                "&:hover": {
+                  bgcolor: mode === "dark" ? "rgba(255,255,255,0.055)" : "rgba(0,0,0,0.035)",
+                  transform: "translateY(-2px)",
+                },
+              }}
+            >
+              <Box
+                sx={{
+                  width: 42,
+                  height: 42,
+                  flexShrink: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 7,
+                  bgcolor: mode === "dark" ? `${morePalette.accent}20` : `${morePalette.accent}80`,
+                  color: mode === "dark" ? morePalette.accent : morePalette.light.onContainer,
+                  "& .MuiSvgIcon-root": { fontSize: 22 },
+                }}
+              >
+                <MoreHorizOutlinedIcon />
+              </Box>
+              <Typography
+                variant="caption"
+                sx={{
+                  width: "100%",
+                  minWidth: 0,
+                  textAlign: "center",
+                  fontSize: "0.7rem",
+                  lineHeight: 1.2,
+                  fontWeight: 600,
+                  color: textColor,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                More
+              </Typography>
+            </Box>
+          </Box>
+
+          {/* Quick Actions Options Drawer */}
+          <SwipeableDrawer
+            anchor="bottom"
+            open={moreToolsOpen}
+            onClose={() => setMoreToolsOpen(false)}
+            onOpen={() => setMoreToolsOpen(true)}
+            ModalProps={{ BackdropProps: { sx: drawerBackdropSx } }}
+            PaperProps={{
+              sx: {
+                ...drawerPaperSx(mode),
+                p: 3,
+                pb: 6,
+                borderRadius: "24px 24px 0 0",
+              },
+            }}
+          >
+            <DrawerHandle mode={mode} />
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
+              <Typography variant="h6" fontWeight={800}>
+                Quick Tools
+              </Typography>
+              <IconButton size="small" onClick={() => setMoreToolsOpen(false)}>
+                <CloseOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Box>
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: "repeat(3, 1fr)",
+                gap: 2,
+              }}
+            >
+              {allTools.map((tool) => {
+                const palette = M3_EXPRESSIVE_PALETTE[tool.color];
+                const colors = mode === "dark" ? palette.dark : palette.light;
+                return (
+                  <Box
+                    key={tool.title}
+                    onClick={() => {
+                      setMoreToolsOpen(false);
+                      tool.onClick();
+                    }}
+                    sx={{
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      gap: 1,
+                      p: 1.5,
+                      borderRadius: 4,
+                      cursor: "pointer",
+                      bgcolor: mode === "dark" ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.03)",
+                      transition: "all 0.15s ease",
+                      "&:hover": {
+                        bgcolor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)",
+                      },
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: 3,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        bgcolor: mode === "dark" ? `${palette.accent}20` : `${palette.accent}80`,
+                        color: mode === "dark" ? palette.accent : colors.onContainer,
+                      }}
+                    >
+                      {tool.icon}
+                    </Box>
+                    <Typography variant="body2" sx={{ fontWeight: 600, textAlign: "center", fontSize: "0.8rem" }}>
+                      {tool.title}
+                    </Typography>
+                  </Box>
+                );
+              })}
+            </Box>
+          </SwipeableDrawer>
+        </Box>
+      );
+    }
+
+    // Desktop: Responsive 3x2 Grid displaying ALL Quick Actions directly
     return (
-      <>
-        {/* 4x1 Grid Row */}
+      <Box sx={{ my: 1, mb: 0, px: 0.5 }}>
         <Box
           sx={{
             display: "grid",
-            gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-            gap: { xs: 1, sm: 1.5 },
-            width: "100%",
+            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+            gap: 1.5,
             minWidth: 0,
           }}
         >
-          {primaryActions.map((action) => {
+          {allTools.map((action) => {
             const palette = M3_EXPRESSIVE_PALETTE[action.color];
             const colors = mode === "dark" ? palette.dark : palette.light;
 
@@ -1204,8 +1354,8 @@ const Home = () => {
                 }}
                 sx={{
                   minWidth: 0,
-                  minHeight: { xs: 88, sm: 96 },
-                  p: { xs: 0.8, sm: 1.2 },
+                  minHeight: 92,
+                  p: 1.2,
                   boxSizing: "border-box",
                   display: "flex",
                   flexDirection: "column",
@@ -1218,7 +1368,10 @@ const Home = () => {
                   WebkitTapHighlightColor: "transparent",
                   bgcolor: mode === "dark" ? "#f1f1f104" : `${palette.accent}10`,
                   border: "0px solid transparent",
-                  boxShadow: mode === "dark" ? 'inset 0 1px 1px rgba(255, 255, 255, 0.08)' : 'inset 0 1px 4px rgba(0, 0, 0, 0.04)',
+                  boxShadow:
+                    mode === "dark"
+                      ? "inset 0 1px 1px rgba(255, 255, 255, 0.08)"
+                      : "inset 0 1px 4px rgba(0, 0, 0, 0.04)",
                   transition: "background-color 150ms ease, transform 150ms ease",
                   "&:hover": {
                     bgcolor: mode === "dark" ? "rgba(255,255,255,0.055)" : "rgba(0,0,0,0.035)",
@@ -1228,8 +1381,8 @@ const Home = () => {
               >
                 <Box
                   sx={{
-                    width: { xs: 40, sm: 46 },
-                    height: { xs: 40, sm: 46 },
+                    width: 46,
+                    height: 46,
                     flexShrink: 0,
                     display: "flex",
                     alignItems: "center",
@@ -1237,7 +1390,7 @@ const Home = () => {
                     borderRadius: 7,
                     bgcolor: mode === "dark" ? `${palette.accent}20` : `${palette.accent}80`,
                     color: mode === "dark" ? palette.accent : colors.onContainer,
-                    "& .MuiSvgIcon-root": { fontSize: { xs: 21, sm: 23 } },
+                    "& .MuiSvgIcon-root": { fontSize: 23 },
                   }}
                 >
                   {action.icon}
@@ -1248,7 +1401,7 @@ const Home = () => {
                     width: "100%",
                     minWidth: 0,
                     textAlign: "center",
-                    fontSize: { xs: "0.68rem", sm: "0.75rem" },
+                    fontSize: "0.75rem",
                     lineHeight: 1.2,
                     fontWeight: 600,
                     color: textColor,
@@ -1262,228 +1415,265 @@ const Home = () => {
               </Box>
             );
           })}
-
-          {/* 4th Card: "More" Button */}
-          <Box
-            component="div"
-            role="button"
-            tabIndex={0}
-            onClick={() => setMoreToolsOpen(true)}
-            sx={{
-              minWidth: 0,
-              minHeight: { xs: 88, sm: 96 },
-              p: { xs: 0.8, sm: 1.2 },
-              boxSizing: "border-box",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 0.8,
-              borderRadius: 5,
-              cursor: "pointer",
-              userSelect: "none",
-              WebkitTapHighlightColor: "transparent",
-              bgcolor: mode === "dark" ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.04)",
-                  boxShadow: mode === "dark" ? 'inset 0 1px 1px rgba(255, 255, 255, 0.08)' : 'inset 0 1px 4px rgba(0, 0, 0, 0.04)',
-              transition: "background-color 150ms ease, transform 150ms ease",
-              "&:hover": {
-                bgcolor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.07)",
-                transform: "translateY(-2px)",
-              },
-            }}
-          >
-            <Box
-              sx={{
-                width: { xs: 40, sm: 46 },
-                height: { xs: 40, sm: 46 },
-                flexShrink: 0,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: 7,
-                bgcolor: mode === "dark" ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.08)",
-                color: textColor,
-              }}
-            >
-              <MoreHorizOutlinedIcon sx={{ fontSize: { xs: 22, sm: 24 } }} />
-            </Box>
-            <Typography
-              variant="caption"
-              sx={{
-                width: "100%",
-                minWidth: 0,
-                textAlign: "center",
-                fontSize: { xs: "0.68rem", sm: "0.75rem" },
-                lineHeight: 1.2,
-                fontWeight: 600,
-                color: textColor,
-              }}
-            >
-              More
-            </Typography>
-          </Box>
         </Box>
-
-        {/* ─── MORE TOOLS SWIPEABLE BOTTOM DRAWER ─── */}
-        <SwipeableDrawer
-          anchor="bottom"
-          open={moreToolsOpen}
-          onOpen={() => setMoreToolsOpen(true)}
-          onClose={() => setMoreToolsOpen(false)}
-                  PaperProps={{
-                    sx: drawerPaperSx(mode, { maxHeight: "80vh" }),
-                  }}
-                  sx={{ "& .MuiBackdrop-root": drawerBackdropSx }}
-        >
-
-      <Box sx={{ display: { xs: "block", md: "none" } }}>
-        <DrawerHandle mode={mode} />
       </Box>
-
-          {/* Pull Handle & Close Header */}
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2, px: { xs: 1.5, md: 0 } }}>
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>
-              All Quick Tools
-            </Typography>
-            
-                      <IconButton
-                        onClick={() => setMoreToolsOpen(false)}
-                        size="small"
-                        sx={glassIconBtnSx(mode, { p: 1, display: { xs: 'none', md: 'flex' } })}
-                      >
-                        <CloseOutlinedIcon fontSize="small" />
-                      </IconButton>
-          </Box>
-
-          {/* Grid of All Tools inside Drawer */}
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-              gap: 1.5,
-              pb: -2,
-            }}
-          >
-            {allTools.map((tool) => {
-              const palette = M3_EXPRESSIVE_PALETTE[tool.color];
-              const colors = mode === "dark" ? palette.dark : palette.light;
-
-              return (
-                <Box
-                  key={tool.title}
-                  onClick={tool.onClick}
-                  sx={{
-                    p: 2,
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 1,
-                    borderRadius: 5,
-                    cursor: "pointer",
-                    backgroundColor: mode === "dark" ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.03)",
-                    border: `0px solid ${mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)"}`,
-                    transition: "all 0.2s ease",
-                    "&:hover": {
-                      backgroundColor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)",
-                      transform: "translateY(-3px)",
-                    },
-                  }}
-                >
-                  <Box
-                    sx={{
-                      width: 48,
-                      height: 48,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      borderRadius: 3,
-                      bgcolor: mode === "dark" ? `${palette.accent}20` : `${palette.accent}80`,
-                      color: mode === "dark" ? palette.accent : colors.onContainer,
-                    }}
-                  >
-                    {tool.icon}
-                  </Box>
-                  <Typography variant="body2" sx={{ fontWeight: 600, textAlign: "center" }}>
-                    {tool.title}
-                  </Typography>
-                </Box>
-              );
-            })}
-          </Box>
-        </SwipeableDrawer>
-      </>
     );
-  })()}
-</Box>
-              </Container>
-            </Box>
+  };
 
-            <Box>
-              <Container
-                maxWidth="lg"
+    const renderReminders = (isMobile = false) => (
+    <Box sx={{ width: "100%", mt: isMobile ? 0 : 1, px: isMobile ? 1.5 : 0.5 }}>
+      <RemindersGlimpse
+        reminders={reminders}
+        mode={mode}
+        handleToggleReminderComplete={handleToggleReminderComplete}
+      />
+    </Box>
+  );
+
+  const renderExploreDashboard = () => (
+    <Box sx={{ width: "100%" }}>
+      <ExploreAndTripsDashboard
+        initialTrips={myTrips}
+        initialPlaces={allFlattenedPlaces}
+        userData={userData}
+        onPlanTrip={onPlanTrip}
+        mode={mode}
+        navigate={navigate}
+        tripGroupsMap={tripGroupsMap}
+        tripMembersMap={tripMembersMap}
+      />
+    </Box>
+  );
+
+  const renderSavedPlaces = (isMobile = false) => (
+    <Box sx={{ width: "100%", mt: 0, px: isMobile ? 1.5 : 0 }}>
+      <SavedTripsView 
+        userId={user?.uid} 
+        userData={userData} 
+        mode={mode} 
+        layout="carousel"
+        onPlanTrip={onPlanTrip}
+        navigate={navigate}
+        tripGroupsMap={tripGroupsMap}
+        tripMembersMap={tripMembersMap}
+      />
+    </Box>
+  );
+
+  return (
+    <ThemeProvider theme={theme}>
+      <BetaAccessGuard>
+        <Box
+          sx={{
+            display: "flex",
+            minHeight: "100vh",
+            flexDirection: { xs: 'column', lg: 'row' },
+            backgroundColor: mode === "dark" ? "#0c0c0c" : "#f1f1f1",
+            color: mode === "dark" ? "#fff" : "#000",
+          }}
+        >
+          <Box sx={{ flexGrow: 1, display: "flex", flexDirection: "column" }}>
+            {isSmallScreen && (
+              <Box
                 sx={{
-                  position: "relative",
-                  zIndex: 3,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 4,
-                  animation: `${fadeIn} 0.8s ease both`,
-                  px: { xs: 2, md: 4 },
-                  my: 1,
+                  zIndex: 1,
+                  mb: 1,
+                  color: textColor,
                 }}
               >
+                <Container
+                  maxWidth="lg"
+                  sx={{
+                    pt: { xs: 2.5, sm: 3.5 },
+                    pb: 2,
+                    position: "relative",
+                    zIndex: 3,
+                    background: mode === "dark" 
+                      ? 'linear-gradient(to top, #00000000 0%, #003c6e50 50%, #00345e84 100%)'
+                      : 'linear-gradient(to top, #00000000 0%, #5eb7ff84 50%, #5eb7ff84 100%)',
+                  }}
+                >
+                  {renderGreetings(true)}
+                  {renderWeatherAndAQI(true)}
+                  {renderTripAlerts(true)}
+                  {renderQuickTools(true)}
+                </Container>
+              </Box>
+            )}
 
-{/* Replace the placeholder with the fully-connected dashboard component */}
-<ExploreAndTripsDashboard
-  initialTrips={myTrips}
-  initialPlaces={allFlattenedPlaces}
-  userData={userData}
-  onPlanTrip={onPlanTrip}
-  mode={mode}
-  navigate={navigate}
-  tripGroupsMap={tripGroupsMap}
-  tripMembersMap={tripMembersMap}
-/>
+            <Box>
+              {isSmallScreen ? (
+                // ─── MOBILE LOWER SECTION (Airbnb Search, Your Trips, Saved Trips, Explore Places, Reminders) ───
+                <Container
+                  maxWidth="lg"
+                  sx={{
+                    position: "relative",
+                    zIndex: 3,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 3.5,
+                    animation: `${fadeIn} 0.8s ease both`,
+                    px: { xs: 2, md: 4 },
+                    my: 1,
+                  }}
+                >
+                  {/* 1. Search button instead of airbnb styled search */}
+                  <RotatingSearchButton navigate={navigate} isDark={mode === "dark"} />
 
-                <Grid container spacing={3} justifyContent={"center"} mt={1}>
-                  <Grid item xs={12} md={12} lg={12}>
-                    {/* <YourTrips
-                      myTrips={myTrips}
+                  {/* 2. Your Trips Section (X-Axis Horizontal Scroll) */}
+                  <YourTripsHorizontalScroll
+                    myTrips={myTrips}
+                    tripGroupsMap={tripGroupsMap}
+                    tripMembersMap={tripMembersMap}
+                    mode={mode}
+                    navigate={navigate}
+                  />
+
+                  {/* 3. Explore Places Section (X-Axis Horizontal Scroll) */}
+                  <FeaturedPlaces
+                    allFlattenedPlaces={allFlattenedPlaces}
+                    userData={userData}
+                    onPlanTrip={onPlanTrip}
+                    mode={mode}
+                    navigate={navigate}
+                  />
+
+                  {/* 4. Saved Trips / Places Section (X-Axis Horizontal Scroll) */}
+                  <Box sx={{ width: "100%" }}>
+                    <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1, px: 0.5 }}>
+                      <Typography variant="h6" sx={{ fontWeight: 800, fontSize: "1.15rem" }}>
+                        Saved Places & Trips
+                      </Typography>
+                    </Box>
+                    <SavedTripsView 
+                      userId={user?.uid} 
+                      userData={userData} 
+                      mode={mode} 
+                      layout="carousel"
+                      onPlanTrip={onPlanTrip}
+                      navigate={navigate}
                       tripGroupsMap={tripGroupsMap}
                       tripMembersMap={tripMembersMap}
-                      sliderIndex={sliderIndex}
-                      setSliderIndex={setSliderIndex}
-                      mode={mode}
-                      theme={theme}
-                      navigate={navigate}
-                    /> */}
-                  </Grid>
-
-
-<Container maxWidth="lg" sx={{ mt: 0, px: 1.5 }}>
-<SavedTripsView 
-  userId={user?.uid} 
-  userData={userData} 
-  mode={mode} 
-  layout="carousel"
-  onPlanTrip={onPlanTrip}
-  navigate={navigate}
-  tripGroupsMap={tripGroupsMap}
-  tripMembersMap={tripMembersMap}
-/>
-</Container>
-
-                  <Container maxWidth="lg" sx={{ mt: 0, px: 1.5 }}>
-                    <RemindersGlimpse
-                      reminders={reminders}
-                      mode={mode}
-                      handleToggleReminderComplete={handleToggleReminderComplete}
                     />
-                  </Container>
+                  </Box>
 
-                </Grid>
-              </Container>
+                  {/* 5. Reminders Section */}
+                  <Container maxWidth="lg" sx={{ mt: 0, px: 0 }}>
+                    {renderReminders(true)}
+                  </Container>
+                </Container>
+              ) : (
+                // ─── DESKTOP TWO-COLUMN LAYOUT ───
+                // Left: Weather, AQI, Quick Tools (All displayed), Reminders
+                // Right: Search Bar, Your Trips (x-scroll), Saved Trips (x-scroll), Explore Places (3 cards, y-scroll)
+                <Box
+                  sx={{
+                    zIndex: 1,
+                    mb: 2,
+                    color: textColor,
+                    position: "relative",
+                    background: mode === "dark"
+                      ? 'linear-gradient(to bottom, #00345e50 0%, #003c6e20 200px, #00000000 450px)'
+                      : 'linear-gradient(to bottom, #5eb7ff55 0%, #5eb7ff18 200px, #00000000 450px)',
+                  }}
+                >
+                  <Container
+                    maxWidth="xl"
+                    sx={{
+                      pt: { md: 4, lg: 5 },
+                      pb: 4,
+                      px: { md: 4, lg: 5 },
+                      position: "relative",
+                      zIndex: 3,
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        display: "flex",
+                        flexDirection: "row",
+                        gap: { md: 3.5, lg: 4.5 },
+                        alignItems: "flex-start",
+                        width: "100%",
+                      }}
+                    >
+                      {/* LEFT SECTION: Greetings, Weather & AQI, Trip Alerts, Quick Tools (All 6), Reminders */}
+                      <Box
+                        sx={{
+                          width: { md: "380px", lg: "410px", xl: "440px" },
+                          flexShrink: 0,
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 2,
+                          position: "sticky",
+                          top: 24,
+                          maxHeight: "calc(100vh - 48px)",
+                          overflowY: "auto",
+                          scrollbarWidth: "none",
+                          "&::-webkit-scrollbar": { display: "none" },
+                          pr: 0.5,
+                        }}
+                      >
+                        {renderGreetings(false)}
+                        {renderWeatherAndAQI(false)}
+                        {renderTripAlerts(false)}
+                        {renderQuickTools(false)}
+                        {renderReminders(false)}
+                      </Box>
+
+                      {/* RIGHT SECTION: Airbnb Search, Your Trips (x-scroll), Saved Trips (x-scroll), Explore Places (3 cards, y-scroll) */}
+                      <Box
+                        sx={{
+                          flex: 1,
+                          minWidth: 0,
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 3.5,
+                        }}
+                      >
+                        {/* 1. Airbnb Style Destination / Dates / Guests Search Bar */}
+                        <AirbnbSearchBar mode={mode} navigate={navigate} />
+
+                        {/* 2. Your Trips Section (X-Axis Horizontal Scroll) */}
+                        <YourTripsHorizontalScroll
+                          myTrips={myTrips}
+                          tripGroupsMap={tripGroupsMap}
+                          tripMembersMap={tripMembersMap}
+                          mode={mode}
+                          navigate={navigate}
+                        />
+
+                        {/* 3. Saved Trips / Places Section (X-Axis Horizontal Scroll) */}
+                        <Box sx={{ width: "100%" }}>
+                          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1, px: 0.5 }}>
+                            <Typography variant="h6" sx={{ fontWeight: 800, fontSize: "1.15rem" }}>
+                              Saved Places & Trips
+                            </Typography>
+                          </Box>
+                          <SavedTripsView 
+                            userId={user?.uid} 
+                            userData={userData} 
+                            mode={mode} 
+                            layout="carousel"
+                            onPlanTrip={onPlanTrip}
+                            navigate={navigate}
+                            tripGroupsMap={tripGroupsMap}
+                            tripMembersMap={tripMembersMap}
+                          />
+                        </Box>
+
+                        {/* 4. Explore Places Section (3 Cards Per Row & Y-Axis Infinite Scroll) */}
+                        <ExplorePlacesGrid
+                          allFlattenedPlaces={allFlattenedPlaces}
+                          userData={userData}
+                          onPlanTrip={onPlanTrip}
+                          mode={mode}
+                          navigate={navigate}
+                        />
+                      </Box>
+                    </Box>
+                  </Container>
+                </Box>
+              )}
 
               <Box
                 sx={{
@@ -1505,7 +1695,9 @@ const Home = () => {
                 }}
               >
                 <Container maxWidth="lg" sx={{ flexGrow: 1, pt: 0, position: "relative" }}>
-                  <FloatingSearch mode={mode} />
+                  <Box sx={{ display: { xs: 'block', md: 'none' } }}>
+                    <FloatingSearch mode={mode} />
+                  </Box>
 
                   {loading ? (
                     <PlacesGridSkullLoader count={6} /> 

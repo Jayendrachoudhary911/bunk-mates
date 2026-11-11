@@ -448,6 +448,42 @@ export default function AuthLogin({
             </Button>
           </motion.div>
 
+          {/* CONTINUE WITH GOOGLE */}
+          <motion.div
+            variants={itemVariants}
+            whileHover={{ scale: 1.015 }}
+            whileTap={{ scale: 0.985 }}
+            style={{ willChange: "transform" }}
+          >
+            <Button
+              fullWidth
+              onClick={() => {
+                if (haptic) haptic(15);
+                if (onGoogleLogin) onGoogleLogin();
+              }}
+              disabled={loading}
+              sx={{
+                backgroundColor: "#ffffff11",
+                color: "#ffffff",
+                boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)',
+                borderRadius: "28px",
+                py: 1.25,
+                fontWeight: 800,
+                fontSize: "0.82rem",
+                textTransform: "uppercase",
+                letterSpacing: "0.04em",
+                transition: "background-color 0.25s ease, box-shadow 0.25s ease",
+                "&:hover": {
+                  borderColor: "rgba(255, 255, 255, 0.6)",
+                  backgroundColor: "rgba(255, 255, 255, 0.08)",
+                },
+              }}
+            >
+              <GoogleColoredIcon />
+              Continue with Google
+            </Button>
+          </motion.div>
+
           {/* Divider */}
           <motion.div variants={itemVariants}>
             <Divider
@@ -501,86 +537,6 @@ export default function AuthLogin({
             </Button>
           </motion.div>
 
-          {/* CONTINUE WITH GOOGLE */}
-          <motion.div
-            variants={itemVariants}
-            whileHover={{ scale: 1.015 }}
-            whileTap={{ scale: 0.985 }}
-            style={{ willChange: "transform" }}
-          >
-            <Button
-              fullWidth
-              onClick={() => {
-                if (haptic) haptic(15);
-                if (onGoogleLogin) onGoogleLogin();
-              }}
-              disabled={loading}
-              sx={{
-                backgroundColor: primaryBg,
-                color: "#000000",
-                borderRadius: "28px",
-                py: 1.25,
-                fontWeight: 800,
-                fontSize: "0.82rem",
-                textTransform: "uppercase",
-                letterSpacing: "0.04em",
-                boxShadow: "0 4px 18px rgba(255, 255, 255, 0.09)",
-                transition: "background-color 0.25s ease, box-shadow 0.25s ease",
-                "&:hover": {
-                  backgroundColor: alpha(primaryBg, 0.9),
-                  boxShadow: "0 6px 24px rgba(255, 255, 255, 0.16)",
-                },
-              }}
-            >
-              <GoogleColoredIcon />
-              Continue with Google
-            </Button>
-          </motion.div>
-
-          {/* CONTINUE WITH QR */}
-          <motion.div
-            variants={itemVariants}
-            whileHover={{ scale: 1.015 }}
-            whileTap={{ scale: 0.985 }}
-            style={{ willChange: "transform" }}
-          >
-            <Button
-              fullWidth
-              startIcon={<QrCode2Icon sx={{ fontSize: 20 }} />}
-              onClick={() => {
-                if (haptic) haptic(15);
-                if (auth.currentUser) {
-                  const existingName = auth.currentUser.displayName || auth.currentUser.email || "another user";
-                  const proceed = window.confirm(
-                    `You are already signed in as ${existingName}. Would you like to sign out first to log in with QR?`
-                  );
-                  if (!proceed) return;
-                  auth.signOut();
-                }
-                setShowQrLogin(true);
-              }}
-              disabled={loading}
-              sx={{
-                backgroundColor: "rgba(255, 255, 255, 0.08)",
-                color: "#ffffff",
-                border: "1px solid rgba(255, 255, 255, 0.14)",
-                boxShadow: "inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)",
-                borderRadius: "28px",
-                py: 1.25,
-                fontWeight: 800,
-                fontSize: "0.82rem",
-                textTransform: "uppercase",
-                letterSpacing: "0.04em",
-                transition: "border-color 0.25s ease, background-color 0.25s ease",
-                "&:hover": {
-                  borderColor: "rgba(255, 255, 255, 0.6)",
-                  backgroundColor: "rgba(255, 255, 255, 0.15)",
-                },
-              }}
-            >
-              Continue with QR
-            </Button>
-          </motion.div>
         </Stack>
       </Box>
     </motion.div>

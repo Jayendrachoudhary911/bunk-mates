@@ -30,6 +30,7 @@ import FormattedMessageText from "./FormattedMessageText";
 import { extractUrls, isEmojiOnly } from "../../utils/chatHelpers";
 
 import ChatReactionPopup from "./ChatReactionPopup";
+import StackedImageGroup from "./StackedImageGroup";
 
 const MessageItem = ({
   msg,
@@ -373,46 +374,16 @@ const MessageItem = ({
       );
     }
 
-    if (imagesList.length === 2) {
-      return (
-        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px", width: "100%", maxWidth: 320, borderRadius: "14px", overflow: "hidden" }}>
-          {imagesList.map((img, idx) => (
-            <Box key={idx} component="img" src={img} alt={`chat media ${idx}`} onClick={(e) => { e.stopPropagation(); onImageClick(img, imagesList, { text: msg.text }); }} sx={{ width: "100%", height: 150, objectFit: "cover", display: "block", cursor: "zoom-in" }} />
-          ))}
-        </Box>
-      );
-    }
-
-    if (imagesList.length === 3) {
-      return (
-        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px", width: "100%", maxWidth: 320, borderRadius: "14px", overflow: "hidden" }}>
-          <Box component="img" src={imagesList[0]} alt="chat media 0" onClick={(e) => { e.stopPropagation(); onImageClick(imagesList[0], imagesList, { text: msg.text }); }} sx={{ gridColumn: "1 / -1", width: "100%", height: 140, objectFit: "cover", display: "block", cursor: "zoom-in" }} />
-          {imagesList.slice(1, 3).map((img, idx) => (
-            <Box key={idx} component="img" src={img} alt={`chat media ${idx + 1}`} onClick={(e) => { e.stopPropagation(); onImageClick(img, imagesList, { text: msg.text }); }} sx={{ width: "100%", height: 110, objectFit: "cover", display: "block", cursor: "zoom-in" }} />
-          ))}
-        </Box>
-      );
-    }
-
-    const displayList = imagesList.slice(0, 4);
-    const extraCount = imagesList.length - 4;
-
+    // Multiple images (2 or more): Fan card deck with center "+N photos" pill and embedded timestamp
     return (
-      <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px", width: "100%", maxWidth: 320, borderRadius: "14px", overflow: "hidden" }}>
-        {displayList.map((img, idx) => {
-          const isFourth = idx === 3;
-          return (
-            <Box key={idx} sx={{ position: "relative", width: "100%", height: 115, overflow: "hidden", cursor: "zoom-in" }} onClick={(e) => { e.stopPropagation(); onImageClick(img, imagesList, { text: msg.text }); }}>
-              <Box component="img" src={img} alt={`chat media ${idx}`} sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-              {isFourth && extraCount > 0 && (
-                <Box sx={{ position: "absolute", inset: 0, bgcolor: "rgba(0, 0, 0, 0.65)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 700, fontSize: "1.25rem" }}>
-                  +{extraCount}
-                </Box>
-              )}
-            </Box>
-          );
-        })}
-      </Box>
+      <StackedImageGroup
+        imagesList={imagesList}
+        onImageClick={onImageClick}
+        msg={msg}
+        isOwn={isOwn}
+        isDark={isDark}
+        hasText={Boolean(msg.text && msg.text.trim())}
+      />
     );
   };
 
@@ -1021,7 +992,8 @@ const MessageItem = ({
         {renderDetachedReactions()}
 
         {/* Timestamp and delivery status */}
-        {(showTimestamp || msg.isSending || msg.hasPendingWrites || msg.status === "sending") && (
+        {(imagesList.length <= 1 || Boolean(msg.text && msg.text.trim()) || isStructuredCard) &&
+          (showTimestamp || msg.isSending || msg.hasPendingWrites || msg.status === "sending") && (
           <Box sx={{ display: "flex", alignItems: "center", gap: 0.6, mt: 0.2, mb: 0.4, px: 0.5 }}>
             <Typography variant="caption" sx={{ fontSize: "0.68rem", color: isDark ? "rgba(255,255,255,0.4)" : "rgba(0,0,0,0.45)" }}>
               {formatMessageTime(msg.timestamp)}

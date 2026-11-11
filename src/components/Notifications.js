@@ -53,6 +53,8 @@ import CameraAltOutlinedIcon from "@mui/icons-material/CameraAltOutlined";
 import AlternateEmailIcon from "@mui/icons-material/AlternateEmail";
 import TimelineIcon from "@mui/icons-material/Timeline";
 import ChecklistIcon from "@mui/icons-material/Checklist";
+import LuggageOutlinedIcon from "@mui/icons-material/LuggageOutlined";
+import StickyNote2OutlinedIcon from "@mui/icons-material/StickyNote2Outlined";
 import PollOutlinedIcon from "@mui/icons-material/PollOutlined";
 import ReplyOutlinedIcon from "@mui/icons-material/ReplyOutlined";
 import AddReactionOutlinedIcon from "@mui/icons-material/AddReactionOutlined";
@@ -128,6 +130,18 @@ const CATEGORY_MAP = {
   contact: "contact",
   contacts: "contact",
   contact_us: "contact",
+  trip: "trips",
+  trips: "trips",
+  trip_created: "trips",
+  trip_member_added: "trips",
+  trip_started: "trips",
+  trip_completed: "trips",
+  note: "notes",
+  notes: "notes",
+  note_created: "notes",
+  note_shared: "notes",
+  note_updated: "notes",
+  note_pinned: "notes",
 };
 
 const POPUP_ALLOWED_SINGLE_CATEGORIES = new Set([
@@ -137,6 +151,8 @@ const POPUP_ALLOWED_SINGLE_CATEGORIES = new Set([
   "timeline",
   "checklists",
   "polls",
+  "trips",
+  "notes",
 ]);
 
 const normalizeCategory = (rawType) => {
@@ -269,6 +285,18 @@ const getCategoryBadgeMeta = (category, rawType) => {
   if (category === "timeline") {
     return {
       icon: <TimelineIcon sx={{ fontSize: "0.75rem", color: "#fff" }} />,
+      bg: "#8b5cf6",
+    };
+  }
+  if (category === "trips") {
+    return {
+      icon: <LuggageOutlinedIcon sx={{ fontSize: "0.75rem", color: "#fff" }} />,
+      bg: "#10b981",
+    };
+  }
+  if (category === "notes") {
+    return {
+      icon: <StickyNote2OutlinedIcon sx={{ fontSize: "0.75rem", color: "#fff" }} />,
       bg: "#8b5cf6",
     };
   }
@@ -2285,6 +2313,8 @@ export default function Notifications({
       { key: "mentions", label: "Mentions" },
       { key: "photos", label: "Photos" },
       { key: "polls", label: "Polls" },
+      { key: "trips", label: "Trips" },
+      { key: "notes", label: "Notes" },
       { key: "checklists", label: "Checklists" },
       { key: "timeline", label: "Timeline" },
       { key: "replies", label: "Replies" },

@@ -92,6 +92,7 @@ export function useChatSync(friendId) {
   const [pinnedMessages, setPinnedMessages] = useState([]);
 
   const typingTimeoutRef = useRef(null);
+  const typingAutoClearRef = useRef(null);
   const pendingMessagesRef = useRef(new Map());
 
   // Monitor auth state
@@ -322,20 +323,80 @@ export function useChatSync(friendId) {
       if (typingTimeoutRef.current) {
         clearTimeout(typingTimeoutRef.current);
       }
+      if (typingAutoClearRef.current) {
+        clearTimeout(typingAutoClearRef.current);
+      }
+
+      const strVal = typeof text === "string" ? text : "";
+
+      if (!strVal.trim()) {
+        try {
+          const chatDocRef = doc(db, "chats", chatId);
+          setDoc(
+            chatDocRef,
+            {
+              users: [currentUser.uid, friendId].filter(Boolean),
+              [`drafts.${currentUser.uid}`]: "",
+            },
+            { merge: true }
+          ).catch(() => {});
+        } catch {}
+        return;
+      }
 
       typingTimeoutRef.current = setTimeout(async () => {
         try {
           const chatDocRef = doc(db, "chats", chatId);
-          await updateDoc(chatDocRef, {
-            [`drafts.${currentUser.uid}`]: text,
-          });
+          await setDoc(
+            chatDocRef,
+            {
+              users: [currentUser.uid, friendId].filter(Boolean),
+              [`drafts.${currentUser.uid}`]: strVal,
+            },
+            { merge: true }
+          );
         } catch {
           // If doc doesn't exist yet, it'll create on first message
         }
-      }, 350);
+      }, 300);
+
+      // Auto-clear typing indicator after 3 seconds of inactivity
+      typingAutoClearRef.current = setTimeout(async () => {
+        try {
+          const chatDocRef = doc(db, "chats", chatId);
+          await setDoc(
+            chatDocRef,
+            {
+              [`drafts.${currentUser.uid}`]: "",
+            },
+            { merge: true }
+          );
+        } catch {
+          // ignore
+        }
+      }, 3000);
     },
-    [chatId, currentUser?.uid]
+    [chatId, currentUser?.uid, friendId]
   );
+
+  // Clear typing on chat switch or unmount
+  useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      if (typingAutoClearRef.current) clearTimeout(typingAutoClearRef.current);
+      if (chatId && currentUser?.uid) {
+        const chatDocRef = doc(db, "chats", chatId);
+        setDoc(
+          chatDocRef,
+          {
+            [`drafts.${currentUser.uid}`]: "",
+          },
+          { merge: true }
+        ).catch(() => {});
+      }
+    };
+  }, [chatId, currentUser?.uid]);
+
 
   // 8. Mutual friends calculation (cached)
   const fetchMutualFriends = useCallback(async () => {
@@ -523,9 +584,9 @@ export function useChatSync(friendId) {
       try {
         // Clear remote typing indicator
         if (effectiveChatId) {
-          updateDoc(doc(db, "chats", effectiveChatId), {
+          setDoc(doc(db, "chats", effectiveChatId), {
             [`drafts.${effectiveUser.uid}`]: "",
-          }).catch(() => {});
+          }, { merge: true }).catch(() => {});
         }
 
         const newMsg = {
@@ -594,6 +655,7 @@ export function useChatSync(friendId) {
             : cardData
             ? "Card"
             : "Attachment");
+        const photoUrl = newMsg.dataUri || (Array.isArray(images) && images[0]) || newMsg.imageUrl || null;
         setDoc(
           doc(db, "chats", effectiveChatId),
           {
@@ -601,6 +663,7 @@ export function useChatSync(friendId) {
               text: lastMsgSnippet,
               senderId: effectiveUser.uid,
               timestamp: serverTimestamp(),
+              ...(photoUrl ? { dataUri: photoUrl, imageUrl: photoUrl } : {}),
             },
             users: [effectiveUser.uid, friendId],
             updatedAt: serverTimestamp(),

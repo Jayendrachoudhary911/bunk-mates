@@ -178,6 +178,9 @@ const SlashCommandPalette = ({
                     el.scrollIntoView({ block: "nearest", behavior: "smooth" });
                   }
                 }}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                }}
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectCommand(c);

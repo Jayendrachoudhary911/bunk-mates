@@ -419,6 +419,7 @@ export default function AuthPage() {
                 </motion.div>
               )}
             </AnimatePresence>
+            
 
             {/* Bottom Slogan Footer */}
             <Box>

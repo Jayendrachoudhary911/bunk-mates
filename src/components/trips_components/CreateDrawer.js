@@ -1,3 +1,4 @@
+import { notifyTripCreated, notifyTripChecklist, notifyTripTimeline } from "../../services/notificationService";
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
@@ -700,6 +701,7 @@ Do not output markdown.`;
         if (setCreatedTripDetails) {
           setCreatedTripDetails({ id: docRef.id, ...newTrip });
         }
+        notifyTripCreated({ id: docRef.id, ...newTrip, members: activeMembers }, activeUser).catch(() => {});
       }
       changeStep(4);
     } catch (err) {

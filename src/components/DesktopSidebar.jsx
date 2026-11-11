@@ -327,8 +327,8 @@ const DesktopSidebar = () => {
         py: 2.5,
         px: 1.5,
         userSelect: "none",
-        overflowX: "hidden",
-        overflowY: "auto",
+        overflowX: isHovered ? "hidden" : "visible",
+        overflowY: isHovered ? "auto" : "visible",
         scrollbarWidth: "none",
         "&::-webkit-scrollbar": { display: "none" },
       }}
@@ -571,6 +571,82 @@ const DesktopSidebar = () => {
                     >
                       {item.label}
                     </Typography>
+                  )}
+
+                  {/* Liquid Layout Notification Pill coming out of sidebar button without expanding whole sidebar */}
+                  {item.id === "notifications" && !isHovered && item.badge > 0 && (
+                    <Box
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        item.onClick();
+                      }}
+                      sx={{
+                        position: "absolute",
+                        left: "calc(100% + 12px)",
+                        top: "50%",
+                        transform: "translateY(-50%)",
+                        zIndex: 1400,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 0.8,
+                        px: 1.4,
+                        py: 0.6,
+                        borderRadius: "20px",
+                        whiteSpace: "nowrap",
+                        cursor: "pointer",
+                        pointerEvents: "auto",
+                        background: isDark
+                          ? "linear-gradient(135deg, rgba(30, 58, 138, 0.7) 0%, rgba(88, 28, 135, 0.65) 100%)"
+                          : "linear-gradient(135deg, rgba(219, 234, 254, 0.95) 0%, rgba(243, 232, 255, 0.9) 100%)",
+                        backdropFilter: "blur(20px)",
+                        WebkitBackdropFilter: "blur(20px)",
+                        boxShadow: isDark
+                          ? "0 8px 24px rgba(0, 0, 0, 0.5), 0 0 16px rgba(59, 130, 246, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.2)"
+                          : "0 8px 24px rgba(59, 130, 246, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.9)",
+                        border: "none",
+                        transition: "all 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
+                        animation: "bmLiquidPulse 2.4s infinite ease-in-out, bmLiquidSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1)",
+                        "@keyframes bmLiquidSlideIn": {
+                          from: { opacity: 0, transform: "translate(-10px, -50%) scale(0.85)" },
+                          to: { opacity: 1, transform: "translate(0, -50%) scale(1)" },
+                        },
+                        "@keyframes bmLiquidPulse": {
+                          "0%, 100%": {
+                            boxShadow: isDark
+                              ? "0 8px 24px rgba(0, 0, 0, 0.5), 0 0 12px rgba(59, 130, 246, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.2)"
+                              : "0 8px 24px rgba(59, 130, 246, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.9)",
+                          },
+                          "50%": {
+                            boxShadow: isDark
+                              ? "0 10px 28px rgba(0, 0, 0, 0.6), 0 0 22px rgba(147, 51, 234, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.3)"
+                              : "0 10px 28px rgba(147, 51, 234, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.95)",
+                          },
+                        },
+                        "&:hover": {
+                          transform: "translateY(-50%) scale(1.06)",
+                        },
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          width: 7,
+                          height: 7,
+                          borderRadius: "50%",
+                          bgcolor: "#3b82f6",
+                          boxShadow: "0 0 8px #3b82f6",
+                        }}
+                      />
+                      <Typography
+                        sx={{
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: isDark ? "#ffffff" : "#0f172a",
+                          letterSpacing: "-0.2px",
+                        }}
+                      >
+                        {item.badge} {item.badge === 1 ? "alert" : "alerts"}
+                      </Typography>
+                    </Box>
                   )}
                 </Box>
               </Tooltip>

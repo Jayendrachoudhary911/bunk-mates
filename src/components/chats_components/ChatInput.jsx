@@ -45,9 +45,36 @@ const ChatInput = ({
   const isDark = effectiveChatTheme === "dark";
   const [pastedImages, setPastedImages] = useState([]);
   const [emojiAnchorEl, setEmojiAnchorEl] = useState(null);
+  const [quickEmojiOpen, setQuickEmojiOpen] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
   const [emojiIndex, setEmojiIndex] = useState(0);
   const inputRef = useRef(null);
+
+  // Auto-focus input on mount
+  React.useEffect(() => {
+    const t = setTimeout(() => {
+      inputRef.current?.focus();
+    }, 120);
+    return () => clearTimeout(t);
+  }, []);
+
+  // Auto-focus when replyingTo changes
+  React.useEffect(() => {
+    if (replyingTo) {
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
+    }
+  }, [replyingTo]);
+
+  // Auto-focus when quickEmojiOpen changes
+  React.useEffect(() => {
+    if (quickEmojiOpen) {
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
+    }
+  }, [quickEmojiOpen]);
 
   // Handle clipboard paste for images
   const handlePaste = (e) => {
@@ -115,22 +142,65 @@ const ChatInput = ({
     } else if (c.cmd === "/clear") {
       setInput("");
     }
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, 40);
   };
 
   const handleSendDirectEmoji = (emoji) => {
+    // If the input ends with ":something" that triggered the palette, clear that query
+    setInput((prev) => {
+      const match = prev.match(/(?:^|\s):([a-zA-Z0-9_+-]*)$/);
+      if (match) {
+        const idx = prev.lastIndexOf(":");
+        return prev.substring(0, idx).trim();
+      }
+      return prev;
+    });
+
     if (onSendMessage) {
       onSendMessage(emoji);
     }
-    setInput("");
+
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, 40);
   };
 
   const handleSelectEmoji = (emoji) => {
+    const inputEl = inputRef.current;
     setInput((prev) => {
       const match = prev.match(/(?:^|\s):([a-zA-Z0-9_+-]*)$/);
-      if (!match) return prev + emoji;
-      const idx = prev.lastIndexOf(":");
-      return prev.substring(0, idx) + emoji + " ";
+      if (match) {
+        const idx = prev.lastIndexOf(":");
+        const newText = prev.substring(0, idx) + emoji + " ";
+        if (onTyping) onTyping(newText);
+        return newText;
+      }
+
+      if (inputEl) {
+        const start = inputEl.selectionStart ?? prev.length;
+        const end = inputEl.selectionEnd ?? prev.length;
+        const before = prev.substring(0, start);
+        const after = prev.substring(end);
+        const newText = before + emoji + after;
+        if (onTyping) onTyping(newText);
+        setTimeout(() => {
+          inputEl.focus();
+          const nextPos = start + emoji.length;
+          inputEl.setSelectionRange(nextPos, nextPos);
+        }, 10);
+        return newText;
+      }
+
+      const newText = prev + emoji;
+      if (onTyping) onTyping(newText);
+      return newText;
     });
+
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, 20);
   };
 
   const handleSubmit = (e) => {
@@ -334,13 +404,21 @@ const ChatInput = ({
         position: "relative",
       }}
     >
-      {/* 0. Emoji Command Palette */}
+      {/* 0. Emoji Command Palette & Quick Emoji Section */}
       <EmojiCommandPalette
         input={input}
         onSelectEmoji={handleSelectEmoji}
         onSendDirectEmoji={handleSendDirectEmoji}
         isDark={isDark}
         selectedIndex={emojiIndex}
+        forceOpen={quickEmojiOpen}
+        onClose={() => {
+          setQuickEmojiOpen(false);
+          inputRef.current?.focus();
+        }}
+        onOpenFullPicker={(e) => {
+          setEmojiAnchorEl(e.currentTarget);
+        }}
       />
 
       {/* 1. Slash Command Palette */}
@@ -402,7 +480,11 @@ const ChatInput = ({
 
             <IconButton
               size="small"
-              onClick={onCancelReply}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onCancelReply();
+                setTimeout(() => inputRef.current?.focus(), 30);
+              }}
               sx={{
                 color: isDark ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.6)",
                 p: 0.5,
@@ -515,6 +597,9 @@ const ChatInput = ({
                   component="label"
                   size="small"
                   aria-label="Attach images"
+                  onMouseDown={() => {
+                    setTimeout(() => inputRef.current?.focus(), 80);
+                  }}
                   sx={{
                     width: 42,
                     height: 42,
@@ -547,17 +632,30 @@ const ChatInput = ({
                 </IconButton>
               </Collapse>
 
-              {/* Emoji Button */}
+              {/* Quick Emoji Button - toggles Quick Emoji section & keeps input active */}
               <IconButton
                 size="small"
-                onClick={(e) => setEmojiAnchorEl(e.currentTarget)}
-                aria-label="Open emoji picker"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setQuickEmojiOpen((prev) => !prev);
+                  setTimeout(() => {
+                    inputRef.current?.focus();
+                  }, 20);
+                }}
+                aria-label="Toggle quick emoji section"
                 sx={{
                   width: 42,
                   height: 42,
                   borderRadius: 8,
-                  color: isDark ? "rgba(255, 255, 255, 0.75)" : "text.secondary",
-                  bgcolor: isDark ? "rgba(255, 255, 255, 0.035)" : "rgba(0, 0, 0, 0.035)",
+                  color: quickEmojiOpen
+                    ? (isDark ? "#fff" : "primary.main")
+                    : (isDark ? "rgba(255, 255, 255, 0.75)" : "text.secondary"),
+                  bgcolor: quickEmojiOpen
+                    ? (isDark ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.09)")
+                    : (isDark ? "rgba(255, 255, 255, 0.035)" : "rgba(0, 0, 0, 0.035)"),
                   boxShadow: isDark
                     ? "inset 0 1px 1px rgba(255, 255, 255, 0.08), inset 0 -1px 2px rgba(0,0,0,0.3)"
                     : "inset 0 1px 1px rgba(255, 255, 255, 0.6), inset 0 -1px 2px rgba(0,0,0,0.08)",
@@ -664,9 +762,9 @@ const ChatInput = ({
         <EmojiPicker
           theme={isDark ? "dark" : "light"}
           onEmojiClick={(data) => {
-            setInput((prev) => prev + data.emoji);
+            handleSelectEmoji(data.emoji);
             setEmojiAnchorEl(null);
-            inputRef.current?.focus();
+            setTimeout(() => inputRef.current?.focus(), 20);
           }}
         />
       </Popover>

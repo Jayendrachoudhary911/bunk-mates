@@ -24,6 +24,7 @@ import AddReactionOutlinedIcon from "@mui/icons-material/AddReactionOutlined";
 import ReplyRoundedIcon from "@mui/icons-material/ReplyRounded";
 import MoreVertRoundedIcon from "@mui/icons-material/MoreVertRounded";
 import ChatReactionPopup from "../chats_components/ChatReactionPopup";
+import StackedImageGroup from "../chats_components/StackedImageGroup";
 import { motion } from "framer-motion";
 import { formatMessageTime } from "../../utils/chatCache";
 import { safeImageUrl } from "../../utils/uiHelpers";
@@ -435,46 +436,16 @@ const GroupMessageItem = ({
       );
     }
 
-    if (imagesList.length === 2) {
-      return (
-        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px", width: "100%", maxWidth: 320, borderRadius: "14px", overflow: "hidden" }}>
-          {imagesList.map((img, idx) => (
-            <Box key={idx} component="img" src={img} alt={`group media ${idx}`} onClick={(e) => { e.stopPropagation(); onImageClick(img, imagesList, { text: msg.text }); }} sx={{ width: "100%", height: 150, objectFit: "cover", display: "block", cursor: "zoom-in" }} />
-          ))}
-        </Box>
-      );
-    }
-
-    if (imagesList.length === 3) {
-      return (
-        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px", width: "100%", maxWidth: 320, borderRadius: "14px", overflow: "hidden" }}>
-          <Box component="img" src={imagesList[0]} alt="group media 0" onClick={(e) => { e.stopPropagation(); onImageClick(imagesList[0], imagesList, { text: msg.text }); }} sx={{ gridColumn: "1 / -1", width: "100%", height: 140, objectFit: "cover", display: "block", cursor: "zoom-in" }} />
-          {imagesList.slice(1, 3).map((img, idx) => (
-            <Box key={idx} component="img" src={img} alt={`group media ${idx + 1}`} onClick={(e) => { e.stopPropagation(); onImageClick(img, imagesList, { text: msg.text }); }} sx={{ width: "100%", height: 110, objectFit: "cover", display: "block", cursor: "zoom-in" }} />
-          ))}
-        </Box>
-      );
-    }
-
-    const displayList = imagesList.slice(0, 4);
-    const extraCount = imagesList.length - 4;
-
+    // Multiple images (2 or more): Fan card deck with center "+N photos" pill and embedded timestamp
     return (
-      <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px", width: "100%", maxWidth: 320, borderRadius: "14px", overflow: "hidden" }}>
-        {displayList.map((img, idx) => {
-          const isFourth = idx === 3;
-          return (
-            <Box key={idx} sx={{ position: "relative", width: "100%", height: 115, overflow: "hidden", cursor: "zoom-in" }} onClick={(e) => { e.stopPropagation(); onImageClick(img, imagesList, { text: msg.text }); }}>
-              <Box component="img" src={img} alt={`group media ${idx}`} sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-              {isFourth && extraCount > 0 && (
-                <Box sx={{ position: "absolute", inset: 0, bgcolor: "rgba(0, 0, 0, 0.65)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 700, fontSize: "1.25rem" }}>
-                  +{extraCount}
-                </Box>
-              )}
-            </Box>
-          );
-        })}
-      </Box>
+      <StackedImageGroup
+        imagesList={imagesList}
+        onImageClick={onImageClick}
+        msg={msg}
+        isOwn={isOwn}
+        isDark={isDark}
+        hasText={Boolean(msg.text && msg.text.trim())}
+      />
     );
   };
 
@@ -840,53 +811,7 @@ const GroupMessageItem = ({
           </Typography>
         )}
 
-        {/* Small Profile Card Widget above message bubble if mentioned */}
-        {mentionedUsers.length > 0 && (
-          <Box
-            sx={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 0.4,
-              mb: 0.6,
-              width: "100%",
-            }}
-          >
-            {mentionedUsers.map((user) => (
-              <Box
-                key={user.uid}
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 1,
-                  px: 1.2,
-                  py: 0.5,
-                  borderRadius: "12px",
-                  bgcolor: isDark ? "rgba(0, 183, 255, 0.12)" : "rgba(0, 122, 255, 0.08)",
-                  border: `1px solid ${isDark ? "rgba(0, 183, 255, 0.25)" : "rgba(0, 122, 255, 0.2)"}`,
-                  width: "fit-content",
-                }}
-              >
-                <Avatar
-                  src={user.photoURL}
-                  alt={user.name}
-                  sx={{ width: 22, height: 22, fontSize: "0.65rem" }}
-                >
-                  {user.name?.[0] || "U"}
-                </Avatar>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    fontWeight: 700,
-                    fontSize: "0.75rem",
-                    color: isDark ? "#4fc3f7" : "#0288d1",
-                  }}
-                >
-                  @{user.name}
-                </Typography>
-              </Box>
-            ))}
-          </Box>
-        )}
+
 
         {/* View Once or Stacked Images */}
         {isViewOnceMedia && renderViewOnceWidget()}
@@ -1128,6 +1053,64 @@ const GroupMessageItem = ({
                 </Typography>
               )}
 
+              {/* Mentioned Users Profile Widget inside the message bubble */}
+              {mentionedUsers.length > 0 && (
+                <Box
+                  sx={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: 0.6,
+                    mb: msg.text ? 0.8 : 0,
+                    width: "100%",
+                  }}
+                >
+                  {mentionedUsers.map((user) => (
+                    <Box
+                      key={user.uid}
+                      sx={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 0.8,
+                        px: 1,
+                        py: 0.4,
+                        borderRadius: "8px",
+                        bgcolor: isDark
+                          ? "rgba(255, 255, 255, 0.12)"
+                          : isOwn
+                          ? "rgba(255, 255, 255, 0.45)"
+                          : "rgba(0, 0, 0, 0.06)",
+                        border: "none",
+                        width: "fit-content",
+                      }}
+                    >
+                      <Avatar
+                        src={user.photoURL}
+                        alt={user.name}
+                        sx={{
+                          width: 20,
+                          height: 20,
+                          borderRadius: "8px",
+                          fontSize: "0.65rem",
+                          fontWeight: 700,
+                        }}
+                      >
+                        {user.name?.[0] || "U"}
+                      </Avatar>
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 700,
+                          fontSize: "0.78rem",
+                          color: isDark ? "#ffffff" : isOwn ? "#0f172a" : "#0f172a",
+                        }}
+                      >
+                        @{user.name || user.username}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Box>
+              )}
+
               {/* Text Content */}
               {msg.text && (
                 <Box sx={{ width: "100%", boxSizing: "border-box" }}>
@@ -1234,7 +1217,8 @@ const GroupMessageItem = ({
         {renderDetachedReactions()}
 
         {/* Timestamp */}
-        {(showTimestamp || msg.isSending || msg.hasPendingWrites || msg.status === "sending") && (
+        {(imagesList.length <= 1 || Boolean(msg.text && msg.text.trim()) || isStructuredCard) &&
+          (showTimestamp || msg.isSending || msg.hasPendingWrites || msg.status === "sending") && (
           <Box sx={{ display: "flex", alignItems: "center", gap: 0.6, mt: 0.2, mb: 0.4, px: 0.5 }}>
             <Typography variant="caption" sx={{ fontSize: "0.68rem", color: isDark ? "rgba(255,255,255,0.4)" : "rgba(0,0,0,0.45)" }}>
               {formatMessageTime(msg.timestamp)}

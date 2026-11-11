@@ -13,8 +13,10 @@ import { SettingsProvider } from "./contexts/SettingsContext";
 import { ThemeToggleProvider, useThemeToggle, applyDomTheme } from './contexts/ThemeToggleContext';
 import { BackgroundProvider } from "./contexts/BackgroundContext";
 import { DesktopPanelProvider } from "./contexts/DesktopPanelContext";
+import { FloatingNoteProvider } from "./contexts/FloatingNoteContext";
 import { CallProvider } from "./contexts/CallContext";
 import GlobalCallOverlay from "./components/call/GlobalCallOverlay";
+import StackedNotificationSnackbar from "./components/notifications/StackedNotificationSnackbar";
 
 // Desktop Layout Components
 import DesktopWorkspace from "./components/DesktopWorkspace";
@@ -324,11 +326,14 @@ function App() {
             <UserProvider>
               <DesktopPanelProvider>
                 <Router>
-                  <PageTitleManager />
+                  <FloatingNoteProvider>
+                    <PageTitleManager />
                   <CallProvider>
                     <GlobalCallOverlay />
+                    <StackedNotificationSnackbar />
                     <AppContent />
                   </CallProvider>
+                  </FloatingNoteProvider>
                 </Router>
               </DesktopPanelProvider>
             </UserProvider>

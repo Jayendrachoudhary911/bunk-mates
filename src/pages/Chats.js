@@ -104,6 +104,7 @@ import {
 import { isValidImageUrl, safeImageUrl } from "../utils/uiHelpers";
 import { formatMessageSnippet } from "../utils/chatHelpers";
 import ChatListSkeleton from "../components/chats_components/ChatListSkeleton";
+import { getCachedUser, setCachedUser } from "../utils/chatCache";
 import {
   getCustomChatLists,
   createCustomChatList,
@@ -133,6 +134,9 @@ function Chats({ onlyList, isEmbedded = false, selectedChatId = null, onSelectCh
   const [groupUnreadCounts, setGroupUnreadCounts] = useState({});
   const [latestGroupMessages, setLatestGroupMessages] = useState({});
   const [latestGroupTimestamps, setLatestGroupTimestamps] = useState({});
+  const [latestPhotos, setLatestPhotos] = useState({});
+  const [latestGroupPhotos, setLatestGroupPhotos] = useState({});
+  const [latestCalls, setLatestCalls] = useState({});
   const [loadingChats, setLoadingChats] = useState(true);
 
   const [addUserDialog, setAddUserDialog] = useState(false);
@@ -205,6 +209,9 @@ function Chats({ onlyList, isEmbedded = false, selectedChatId = null, onSelectCh
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [blockConfirmOpen, setBlockConfirmOpen] = useState(false);
   const [leaveGroupConfirmOpen, setLeaveGroupConfirmOpen] = useState(false);
+  const [typingChats, setTypingChats] = useState({});
+  const [typingGroupChats, setTypingGroupChats] = useState({});
+  const [memberProfiles, setMemberProfiles] = useState({});
 
   const longPressTimerRef = React.useRef(null);
   const touchStartPosRef = React.useRef({ x: 0, y: 0 });
@@ -612,16 +619,16 @@ const handleAvatarClick = (e, chatData) => {
           elevation: 8,
           sx: {
             borderRadius: 6,
-        py: 0,
-        px: 0.5,
-        backgroundImage: "none",
-        bgcolor:
-          mode === "dark"
-            ? "rgba(12, 12, 12, 0.46)"
-            : "rgba(255, 255, 255, 0.61)",
+            py: 0,
+            px: 0.5,
+            backgroundImage: "none",
+            bgcolor:
+              mode === "dark"
+                ? "rgba(12, 12, 12, 0.46)"
+                : "rgba(255, 255, 255, 0.61)",
             backdropFilter: "blur(20px)",
-        border: "1px solid",
-        borderColor: mode === "dark" ? "#f1f1f111" : "#00000012",
+            border: "1px solid",
+            borderColor: mode === "dark" ? "#f1f1f111" : "#00000012",
             boxShadow: "none",
           },
         }}
@@ -775,14 +782,14 @@ const handleAvatarClick = (e, chatData) => {
                 setChatMenuAnchor(null);
                 setDeleteConfirmOpen(true);
               }}
-                  sx={{
-                    py: 0.7,
-                    px: 1,
-                    borderRadius: 4.5,
-                    "&:hover": {
-                      bgcolor: "rgba(239, 68, 68, 0.12)",
-                    },
-                  }}
+              sx={{
+                py: 0.7,
+                px: 1,
+                borderRadius: 4.5,
+                "&:hover": {
+                  bgcolor: "rgba(239, 68, 68, 0.12)",
+                },
+              }}
             >
               <ListItemIcon sx={{ minWidth: 36 }}>
                 <DeleteOutlineRoundedIcon sx={{ fontSize: 20, color: "#ef4444" }} />
@@ -804,14 +811,14 @@ const handleAvatarClick = (e, chatData) => {
                   setChatMenuAnchor(null);
                   setLeaveGroupConfirmOpen(true);
                 }}
-                  sx={{
-                    py: 0.7,
-                    px: 1,
-                    borderRadius: 4.5,
-                    "&:hover": {
-                      bgcolor: "rgba(239, 68, 68, 0.12)",
-                    },
-                  }}
+                sx={{
+                  py: 0.7,
+                  px: 1,
+                  borderRadius: 4.5,
+                  "&:hover": {
+                    bgcolor: "rgba(239, 68, 68, 0.12)",
+                  },
+                }}
               >
                 <ListItemIcon sx={{ minWidth: 36 }}>
                   <ExitToAppOutlinedIcon sx={{ fontSize: 20, color: "#ef4444" }} />
@@ -834,14 +841,14 @@ const handleAvatarClick = (e, chatData) => {
                       setChatMenuAnchor(null);
                       setBlockConfirmOpen(true);
                     }}
-                  sx={{
-                    py: 0.7,
-                    px: 1,
-                    borderRadius: 4.5,
-                    "&:hover": {
-                      bgcolor: "rgba(239, 68, 68, 0.12)",
-                    },
-                  }}
+                    sx={{
+                      py: 0.7,
+                      px: 1,
+                      borderRadius: 4.5,
+                      "&:hover": {
+                        bgcolor: "rgba(239, 68, 68, 0.12)",
+                      },
+                    }}
                   >
                     <ListItemIcon sx={{ minWidth: 36 }}>
                       <BlockRoundedIcon sx={{ fontSize: 20, color: "#ef4444" }} />
@@ -883,276 +890,276 @@ const handleAvatarClick = (e, chatData) => {
           },
         }}
       >
-<Box sx={{ display: { xs: "block", md: "none" } }}>
-  <DrawerHandle mode={mode} />
-</Box>
+        <Box sx={{ display: { xs: "block", md: "none" } }}>
+          <DrawerHandle mode={mode} />
+        </Box>
 
-<Box
-  sx={{
-    maxWidth: 500,
-    mx: 'auto',
-    width: { xs: 'auto', md: '100%' },
-    pt: { xs: 1, md: 2 },
-    px: { xs: 1.5, md: 2 },
-    pb: 1.5,
-  }}
->
-  {/* Header */}
-  <Box
-    sx={{
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "space-between",
-      mb: 0.75,
-    }}
-  >
-    <Typography
-      variant="h6"
-      sx={{
-        fontWeight: 800,
-        fontSize: { xs: "1.1rem", md: "1.2rem" },
-        letterSpacing: "-0.4px",
-      }}
-    >
-      Mute Notifications
-    </Typography>
-
-    {/* Desktop-only close button */}
-    <IconButton
-      onClick={() => setMuteChatDialogOpen(false)}
-      size="small"
-      aria-label="Close mute notifications"
-      sx={{
-        display: { xs: "none", md: "inline-flex" },
-        width: 34,
-        height: 34,
-        borderRadius: 8,
-        color: "text.secondary",
-        bgcolor:
-          mode === "dark"
-            ? "rgba(255,255,255,0.06)"
-            : "rgba(0,0,0,0.04)",
-        border: "0px solid",
-        boxShadow: mode === "dark" ? 'inset 0 1px 1px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(0,0,0,0.4)' : 'inset 0 1px 1px rgba(255, 255, 255, 0.71), inset 0 -1px 1px rgba(0,0,0,0.1)',
-        "&:hover": {
-          bgcolor:
-            mode === "dark"
-              ? "rgba(255,255,255,0.12)"
-              : "rgba(0,0,0,0.08)",
-        },
-      }}
-    >
-      <CloseRoundedIcon sx={{ fontSize: 19 }} />
-    </IconButton>
-  </Box>
-
-  <Typography
-    variant="body2"
-    color="text.secondary"
-    sx={{
-      mb: 2.5,
-      fontSize: "0.84rem",
-      lineHeight: 1.6,
-    }}
-  >
-    Other participants won't know that you've muted this chat.
-  </Typography>
-
-  {/* Mute duration options: 3 columns */}
-  <RadioGroup
-    value={muteDuration}
-    onChange={(e) => setMuteDuration(e.target.value)}
-  >
-    <Box
-      sx={{
-        display: "grid",
-        gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-        gap: 1,
-        width: "100%",
-      }}
-    >
-      {[
-        {
-          value: "8h",
-          title: "8 Hours",
-          subtitle: "Temporary",
-        },
-        {
-          value: "1w",
-          title: "1 Week",
-          subtitle: "7 days",
-        },
-        {
-          value: "forever",
-          title: "Always",
-          subtitle: "Until unmuted",
-        },
-      ].map((option) => {
-        const selected = muteDuration === option.value;
-
-        return (
+        <Box
+          sx={{
+            maxWidth: 500,
+            mx: 'auto',
+            width: { xs: 'auto', md: '100%' },
+            pt: { xs: 1, md: 2 },
+            px: { xs: 1.5, md: 2 },
+            pb: 1.5,
+          }}
+        >
+          {/* Header */}
           <Box
-            key={option.value}
-            component="label"
             sx={{
-              position: "relative",
               display: "flex",
-              flexDirection: "column",
               alignItems: "center",
-              justifyContent: "center",
-              minWidth: 0,
-              minHeight: 104,
-              p: { xs: 0.75, sm: 1 },
-              borderRadius: 6,
-              cursor: "pointer",
-              textAlign: "center",
-              border: "0px solid",
-              boxShadow: selected 
-                ? mode === "dark" 
-                  ? 'inset 0 1px 5px rgb(255, 255, 255), inset 0 -1px 6px rgb(0, 0, 0)' 
-                  : 'inset 0 1px 5px rgba(255, 255, 255, 0.71), inset 0 -1px 1px rgba(0,0,0,0.1)' 
-                : 'none',
-              bgcolor: selected
-                ? mode === "dark"
-                  ? "rgb(219, 219, 219)"
-                  : "rgb(29, 29, 29)"
-                : mode === "dark"
-                  ? "rgba(255,255,255,0.025)"
-                  : "rgba(0,0,0,0.015)",
-              transition:
-                "border-color 180ms ease, background-color 180ms ease, transform 180ms ease",
-              "&:hover": {
-                borderColor: "primary.main",
-                bgcolor: selected
-                  ? mode === "dark"
-                    ? "rgb(179, 179, 179)"
-                    : "rgb(44, 44, 44)"
-                  : mode === "dark"
-                    ? "rgba(255,255,255,0.1)"
-                    : "rgba(0,0,0,0.075)",
-              },
-              "&:active": {
-                transform: "scale(0.97)",
-              },
-              "& .MuiRadio-root": {
-                p: 0,
-                mb: 1,
-                color: selected ? mode === "dark" ? "#000" : "#fff" : "text.disabled",
-              },
-              "& .MuiRadio-root.Mui-checked": {
-                color: mode === "dark" ? "#000" : "#fff",
-              },
+              justifyContent: "space-between",
+              mb: 0.75,
             }}
           >
-            <Radio
-              value={option.value}
+            <Typography
+              variant="h6"
+              sx={{
+                fontWeight: 800,
+                fontSize: { xs: "1.1rem", md: "1.2rem" },
+                letterSpacing: "-0.4px",
+              }}
+            >
+              Mute Notifications
+            </Typography>
+
+            {/* Desktop-only close button */}
+            <IconButton
+              onClick={() => setMuteChatDialogOpen(false)}
               size="small"
-              inputProps={{
-                "aria-label": option.title,
-              }}
-            />
-
-            <Typography
+              aria-label="Close mute notifications"
               sx={{
-                fontSize: { xs: "0.78rem", sm: "0.86rem" },
-                fontWeight: 750,
-                lineHeight: 1.3,
-                color: selected ? mode === "dark" ? "#000" : "#fff" : "text.primary",
-                overflowWrap: "anywhere",
+                display: { xs: "none", md: "inline-flex" },
+                width: 34,
+                height: 34,
+                borderRadius: 8,
+                color: "text.secondary",
+                bgcolor:
+                  mode === "dark"
+                    ? "rgba(255,255,255,0.06)"
+                    : "rgba(0,0,0,0.04)",
+                border: "0px solid",
+                boxShadow: mode === "dark" ? 'inset 0 1px 1px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(0,0,0,0.4)' : 'inset 0 1px 1px rgba(255, 255, 255, 0.71), inset 0 -1px 1px rgba(0,0,0,0.1)',
+                "&:hover": {
+                  bgcolor:
+                    mode === "dark"
+                      ? "rgba(255,255,255,0.12)"
+                      : "rgba(0,0,0,0.08)",
+                },
               }}
             >
-              {option.title}
-            </Typography>
-
-            <Typography
-              sx={{
-                mt: 0.4,
-                fontSize: { xs: "0.63rem", sm: "0.68rem" },
-                lineHeight: 1.35,
-                color: selected ? mode === "dark" ? "#2e2e2e" : "#c1c1c1" : mode === "dark" ? "#c1c1c1" : "#2e2e2e",
-                overflowWrap: "anywhere",
-              }}
-            >
-              {option.subtitle}
-            </Typography>
+              <CloseRoundedIcon sx={{ fontSize: 19 }} />
+            </IconButton>
           </Box>
-        );
-      })}
-    </Box>
-  </RadioGroup>
 
-  {/* Footer actions */}
-  <Box
-    sx={{
-      display: "flex",
-      justifyContent: "flex-end",
-      gap: 1,
-      pt: 2.5,
-      mt: 1,
-      borderTop: "0px solid",
-    }}
-  >
-    <Button
-      variant="contained"
-      onClick={() => setMuteChatDialogOpen(false)}
-      fullWidth
-      sx={{
-        minHeight: 42,
-        px: 2,
-        borderRadius: 8,
-        textTransform: "none",
-        fontSize: "0.85rem",
-        fontWeight: 650,
-        boxShadow: mode === "dark" ? 'inset 0 1px 1px rgba(255, 255, 255, 0.11), inset 0 -1px 4px rgba(0,0,0,0.4)' : 'inset 0 1px 1px rgba(255, 255, 255, 0.71), inset 0 -1px 4px rgba(0,0,0,0.1)',
-        background: mode === "dark" ? "#f1f1f107" : "#0c0c0c08",
-        color: "text.secondary",
-        "&:hover": {
-          bgcolor:
-            mode === "dark"
-              ? "rgba(255,255,255,0.06)"
-              : "rgba(0,0,0,0.045)",
-          boxShadow: "none",
-          transform: 'translate(0px)'
-        },
-      }}
-    >
-      Cancel
-    </Button>
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{
+              mb: 2.5,
+              fontSize: "0.84rem",
+              lineHeight: 1.6,
+            }}
+          >
+            Other participants won't know that you've muted this chat.
+          </Typography>
 
-    <Button
-      variant="contained"
-      onClick={handleConfirmMute}
-      disableElevation
-      fullWidth
-      sx={{
-        minHeight: 42,
-        minWidth: 110,
-        px: 2.5,
-        borderRadius: 8,
-        textTransform: "none",
-        fontSize: "0.85rem",
-        fontWeight: 750,
-        boxShadow: mode === "dark" ? 'inset 0 1px 1px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(0,0,0,0.4)' : 'inset 0 1px 3px rgba(255, 255, 255, 0.71), inset 0 -1px 1px rgba(0,0,0,0.1)',
-        "&:hover": {
-          bgcolor:
-            mode === "dark"
-              ? "rgba(255, 255, 255, 0.7)"
-              : "rgba(0,0,0,0.6)",
-          boxShadow: "none",
-          transform: 'translate(0px)'
-        },
-        "&:active": {
-          transform: "scale(0.98)",
-        },
-      }}
-    >
-      Conifrm
-    </Button>
-  </Box>
-</Box>
+          {/* Mute duration options: 3 columns */}
+          <RadioGroup
+            value={muteDuration}
+            onChange={(e) => setMuteDuration(e.target.value)}
+          >
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                gap: 1,
+                width: "100%",
+              }}
+            >
+              {[
+                {
+                  value: "8h",
+                  title: "8 Hours",
+                  subtitle: "Temporary",
+                },
+                {
+                  value: "1w",
+                  title: "1 Week",
+                  subtitle: "7 days",
+                },
+                {
+                  value: "forever",
+                  title: "Always",
+                  subtitle: "Until unmuted",
+                },
+              ].map((option) => {
+                const selected = muteDuration === option.value;
+
+                return (
+                  <Box
+                    key={option.value}
+                    component="label"
+                    sx={{
+                      position: "relative",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      minWidth: 0,
+                      minHeight: 104,
+                      p: { xs: 0.75, sm: 1 },
+                      borderRadius: 6,
+                      cursor: "pointer",
+                      textAlign: "center",
+                      border: "0px solid",
+                      boxShadow: selected 
+                        ? mode === "dark" 
+                          ? 'inset 0 1px 5px rgb(255, 255, 255), inset 0 -1px 6px rgb(0, 0, 0)' 
+                          : 'inset 0 1px 5px rgba(255, 255, 255, 0.71), inset 0 -1px 1px rgba(0,0,0,0.1)' 
+                        : 'none',
+                      bgcolor: selected
+                        ? mode === "dark"
+                          ? "rgb(219, 219, 219)"
+                          : "rgb(29, 29, 29)"
+                        : mode === "dark"
+                          ? "rgba(255,255,255,0.025)"
+                          : "rgba(0,0,0,0.015)",
+                      transition:
+                        "border-color 180ms ease, background-color 180ms ease, transform 180ms ease",
+                      "&:hover": {
+                        borderColor: "primary.main",
+                        bgcolor: selected
+                          ? mode === "dark"
+                            ? "rgb(179, 179, 179)"
+                            : "rgb(44, 44, 44)"
+                          : mode === "dark"
+                            ? "rgba(255,255,255,0.1)"
+                            : "rgba(0,0,0,0.075)",
+                      },
+                      "&:active": {
+                        transform: "scale(0.97)",
+                      },
+                      "& .MuiRadio-root": {
+                        p: 0,
+                        mb: 1,
+                        color: selected ? mode === "dark" ? "#000" : "#fff" : "text.disabled",
+                      },
+                      "& .MuiRadio-root.Mui-checked": {
+                        color: mode === "dark" ? "#000" : "#fff",
+                      },
+                    }}
+                  >
+                    <Radio
+                      value={option.value}
+                      size="small"
+                      inputProps={{
+                        "aria-label": option.title,
+                      }}
+                    />
+
+                    <Typography
+                      sx={{
+                        fontSize: { xs: "0.78rem", sm: "0.86rem" },
+                        fontWeight: 750,
+                        lineHeight: 1.3,
+                        color: selected ? mode === "dark" ? "#000" : "#fff" : "text.primary",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      {option.title}
+                    </Typography>
+
+                    <Typography
+                      sx={{
+                        mt: 0.4,
+                        fontSize: { xs: "0.63rem", sm: "0.68rem" },
+                        lineHeight: 1.35,
+                        color: selected ? mode === "dark" ? "#2e2e2e" : "#c1c1c1" : mode === "dark" ? "#c1c1c1" : "#2e2e2e",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      {option.subtitle}
+                    </Typography>
+                  </Box>
+                );
+              })}
+            </Box>
+          </RadioGroup>
+
+          {/* Footer actions */}
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "flex-end",
+              gap: 1,
+              pt: 2.5,
+              mt: 1,
+              borderTop: "0px solid",
+            }}
+          >
+            <Button
+              variant="contained"
+              onClick={() => setMuteChatDialogOpen(false)}
+              fullWidth
+              sx={{
+                minHeight: 42,
+                px: 2,
+                borderRadius: 8,
+                textTransform: "none",
+                fontSize: "0.85rem",
+                fontWeight: 650,
+                boxShadow: mode === "dark" ? 'inset 0 1px 1px rgba(255, 255, 255, 0.11), inset 0 -1px 4px rgba(0,0,0,0.4)' : 'inset 0 1px 1px rgba(255, 255, 255, 0.71), inset 0 -1px 4px rgba(0,0,0,0.1)',
+                background: mode === "dark" ? "#f1f1f107" : "#0c0c0c08",
+                color: "text.secondary",
+                "&:hover": {
+                  bgcolor:
+                    mode === "dark"
+                      ? "rgba(255,255,255,0.06)"
+                      : "rgba(0,0,0,0.045)",
+                  boxShadow: "none",
+                  transform: 'translate(0px)'
+                },
+              }}
+            >
+              Cancel
+            </Button>
+
+            <Button
+              variant="contained"
+              onClick={handleConfirmMute}
+              disableElevation
+              fullWidth
+              sx={{
+                minHeight: 42,
+                minWidth: 110,
+                px: 2.5,
+                borderRadius: 8,
+                textTransform: "none",
+                fontSize: "0.85rem",
+                fontWeight: 750,
+                boxShadow: mode === "dark" ? 'inset 0 1px 1px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(0,0,0,0.4)' : 'inset 0 1px 3px rgba(255, 255, 255, 0.71), inset 0 -1px 1px rgba(0,0,0,0.1)',
+                "&:hover": {
+                  bgcolor:
+                    mode === "dark"
+                      ? "rgba(255, 255, 255, 0.7)"
+                      : "rgba(0,0,0,0.6)",
+                  boxShadow: "none",
+                  transform: 'translate(0px)'
+                },
+                "&:active": {
+                  transform: "scale(0.98)",
+                },
+              }}
+            >
+              Confirm
+            </Button>
+          </Box>
+        </Box>
       </SwipeableDrawer>
 
-{/* 1. Delete Chat Confirmation Drawer */}
+      {/* 1. Delete Chat Confirmation Drawer */}
       <SwipeableDrawer
         anchor="bottom"
         open={deleteConfirmOpen}
@@ -2052,10 +2059,26 @@ const handleCreateGroup = async () => {
           const unread =
             data.senderId !== currentUser.uid && !data.isRead ? 1 : 0;
 
+          const photo =
+            data.dataUri ||
+            data.imageUrl ||
+            (Array.isArray(data.images) && data.images[0]) ||
+            (Array.isArray(data.imageUrls) && data.imageUrls[0]) ||
+            (data.type === "image" ? (data.dataUri || data.imageUrl) : null) ||
+            null;
+
+          const isCall = data.type === "call" || data.type === "call_log" || data.type === "missed_call";
+          const isMissed = isCall && (data.callStatus === "missed" || data.status === "missed" || data.type === "missed_call");
+          const callType = data.callType || (data.isVideo ? "video" : "audio");
+
           setLatestMessages((prev) => ({ ...prev, [user.id]: msg }));
           setUnreadCounts((prev) => ({ ...prev, [user.id]: unread }));
           setLatestTimestamps((prev) => ({ ...prev, [user.id]: ts }));
-
+          setLatestPhotos((prev) => ({ ...prev, [user.id]: photo }));
+          setLatestCalls((prev) => ({
+            ...prev,
+            [user.id]: isCall ? { isMissed, callType, senderId: data.senderId } : null,
+          }));
         });
       });
     });
@@ -2065,15 +2088,54 @@ const handleCreateGroup = async () => {
   }, [userIdsKey, currentUser]);
 
 
+  // Real-time direct chat typing listener
+  useEffect(() => {
+    if (!currentUser?.uid) return;
+    const chatsQ = query(
+      collection(db, "chats"),
+      where("users", "array-contains", currentUser.uid)
+    );
+    const unsub = onSnapshot(chatsQ, (snap) => {
+      const typingMap = {};
+      snap.forEach((docSnap) => {
+        const data = docSnap.data();
+        const otherUid = (data.users || []).find((u) => u !== currentUser.uid);
+        if (otherUid) {
+          const drafts = data.drafts || {};
+          const val = drafts[otherUid];
+          const isDraftTyping = Boolean(
+            val && (typeof val === "string" ? val.trim().length > 0 : Boolean(val))
+          );
+          typingMap[otherUid] = isDraftTyping;
+        }
+      });
+      setTypingChats(typingMap);
+    }, (err) => {
+      console.warn("Direct chats typing listener error in Chats.js:", err);
+    });
+    return () => unsub();
+  }, [currentUser?.uid]);
+
   useEffect(() => {
     if (!currentUser) return;
     const q = query(collection(db, 'groupChats'), where('members', 'array-contains', currentUser.uid));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const groups = [];
+      const gTyping = {};
       snapshot.forEach((docSnap) => {
-        groups.push({ id: docSnap.id, ...docSnap.data() });
+        const data = docSnap.data();
+        groups.push({ id: docSnap.id, ...data });
+
+        const drafts = data.drafts || {};
+        const typingUids = Object.entries(drafts)
+          .filter(([uid, val]) => uid !== currentUser.uid && Boolean(typeof val === "string" ? val.trim().length > 0 : Boolean(val)))
+          .map(([uid]) => uid);
+        if (typingUids.length > 0) {
+          gTyping[docSnap.id] = typingUids;
+        }
       });
       setUserGroups(groups);
+      setTypingGroupChats(gTyping);
       setLoadingChats(false);
     });
     return () => unsubscribe();
@@ -2096,7 +2158,6 @@ const handleCreateGroup = async () => {
           const data = docSnap.data();
           const msg = formatMessageSnippet(data);
           const ts = data.timestamp?.toDate?.() || (data.timestamp ? new Date(data.timestamp) : new Date(0));
-          const msgMillis = data.timestamp?.toMillis ? data.timestamp.toMillis() : (ts instanceof Date ? ts.getTime() : 0);
           
           // Check if message is unread for current user in real-time from Firestore
           const isSentByMe = data.senderId === currentUser.uid;
@@ -2105,6 +2166,14 @@ const handleCreateGroup = async () => {
 
           const unread = !isSentByMe && !isReadByMember && !isReadInDoc;
           
+          const groupPhoto =
+            data.dataUri ||
+            data.imageUrl ||
+            (Array.isArray(data.images) && data.images[0]) ||
+            (Array.isArray(data.imageUrls) && data.imageUrls[0]) ||
+            (data.type === "image" ? (data.dataUri || data.imageUrl) : null) ||
+            null;
+
           setLatestGroupMessages(prev => ({
             ...prev,
             [group.id]: msg
@@ -2116,6 +2185,10 @@ const handleCreateGroup = async () => {
           setLatestGroupTimestamps(prev => ({
             ...prev,
             [group.id]: ts
+          }));
+          setLatestGroupPhotos(prev => ({
+            ...prev,
+            [group.id]: groupPhoto
           }));
         });
       });
@@ -2175,7 +2248,6 @@ async function markGroupAsRead(groupId) {
   if (!user?.uid || !groupId) return;
   
   const userId = user.uid;
-  const now = Date.now();
 
   try {
     // Fetch last 20 messages with a simple timestamp order query (no composite index needed!)
@@ -2210,7 +2282,6 @@ async function markGroupAsRead(groupId) {
     };
 
     await updateCollection('groupChat');
-    // Removed: duplicate updateCollection('groupChats') — messages live only in 'groupChat'
   } catch (e) {
     console.error('Error marking group as read:', e);
   }
@@ -2520,6 +2591,53 @@ const directChatUsers = users.filter((u) => {
 });
 const displayUsers = directChatUsers.length > 0 ? directChatUsers : users.slice(0, 15);
 
+  // Fetch missing profiles for any typing members in group chats
+  useEffect(() => {
+    const allUids = new Set();
+    Object.values(typingGroupChats).forEach((uids) => {
+      if (Array.isArray(uids)) {
+        uids.forEach((uid) => {
+          if (uid && uid !== currentUser?.uid) {
+            allUids.add(uid);
+          }
+        });
+      }
+    });
+
+    allUids.forEach((uid) => {
+      if (memberProfiles[uid]) return;
+      const cached = getCachedUser(uid);
+      if (cached) {
+        setMemberProfiles((prev) => ({ ...prev, [uid]: cached }));
+        return;
+      }
+      const friend = users.find((f) => f.id === uid || f.uid === uid);
+      if (friend) {
+        setMemberProfiles((prev) => ({ ...prev, [uid]: friend }));
+        return;
+      }
+      getDoc(doc(db, "users", uid))
+        .then((snap) => {
+          if (snap.exists()) {
+            const data = { id: snap.id, uid: snap.id, ...snap.data() };
+            setCachedUser(uid, data);
+            setMemberProfiles((prev) => ({ ...prev, [uid]: data }));
+          }
+        })
+        .catch(() => {});
+    });
+  }, [typingGroupChats, currentUser?.uid, users, memberProfiles]);
+
+  const resolveUserName = (uid) => {
+    if (!uid) return "Someone";
+    if (nicknames[uid]) return nicknames[uid];
+    const friend = users.find((f) => f.id === uid || f.uid === uid);
+    if (friend) return friend.name || friend.displayName || friend.username || "Member";
+    const profile = memberProfiles[uid] || getCachedUser(uid);
+    if (profile) return profile.name || profile.displayName || profile.username || "Member";
+    return "Someone";
+  };
+
   if (currentUser === null) {
     if (onlyList) {
       return <ChatListSkeleton count={7} isDark={mode === "dark"} onlyList={true} />;
@@ -2541,21 +2659,74 @@ const displayUsers = directChatUsers.length > 0 ? directChatUsers : users.slice(
     );
   }
 
+
 const combinedChats = [
-  ...displayUsers.map((user) => ({
-    type: 'user',
-    id: user.id,
-    name: nicknames[user.id] || user.name || user.username || "User",
-    username: user.username || "",
-    photoURL: user.photoURL,
-    lastMessage: latestMessages[user.id] || 'No messages yet',
-    timestamp: latestTimestamps[user.id] || new Date(0),
-    unreadCount: (unreadCounts[user.id] || 0) + (isChatMarkedUnread(user.id) && !unreadCounts[user.id] ? 1 : 0),
-    rawUser: user,
-  })),
+  ...displayUsers.map((user) => {
+    const callFromHistory = (callHistoryList || []).find((c) => c.peerId === user.id);
+    const hasMissedCallHistory = Boolean(
+      callFromHistory &&
+      callFromHistory.status === "missed" &&
+      (callFromHistory.direction === "incoming" || callFromHistory.direction !== "outgoing")
+    );
+    const lastCallInfo = latestCalls[user.id];
+    const isLastMsgMissedCall = Boolean(
+      lastCallInfo?.isMissed && lastCallInfo?.senderId !== currentUser?.uid
+    ) || (
+      typeof latestMessages[user.id] === "string" &&
+      latestMessages[user.id].toLowerCase().includes("missed call")
+    );
+    const hasMissedCall = hasMissedCallHistory || isLastMsgMissedCall;
+    const missedCallType =
+      callFromHistory?.callType || lastCallInfo?.callType || "audio";
+
+    const isTyping = Boolean(typingChats[user.id]);
+    const personName = nicknames[user.id] || user.name || user.username || "User";
+    const typingText = isTyping ? `${personName} is typing...` : "";
+
+    return {
+      type: 'user',
+      id: user.id,
+      name: personName,
+      username: user.username || "",
+      photoURL: user.photoURL,
+      lastMessage: latestMessages[user.id] || 'No messages yet',
+      lastMessagePhoto: latestPhotos[user.id] || null,
+      hasMissedCall,
+      missedCallType,
+      timestamp: latestTimestamps[user.id] || new Date(0),
+      unreadCount: (unreadCounts[user.id] || 0) + (isChatMarkedUnread(user.id) && !unreadCounts[user.id] ? 1 : 0),
+      isTyping,
+      typingText,
+      rawUser: user,
+    };
+  }),
   ...userGroups.map((group) => {
     const rawMsg = latestGroupMessages[group.id];
     const msgText = typeof rawMsg === 'string' ? rawMsg : (rawMsg?.text || rawMsg?.content || 'No messages yet');
+    const groupPhoto =
+      latestGroupPhotos[group.id] ||
+      (typeof rawMsg === 'object' ? (rawMsg?.dataUri || rawMsg?.imageUrl) : null) ||
+      group.lastMessage?.dataUri ||
+      group.lastMessage?.imageUrl ||
+      null;
+    const gTypingMembers = typingGroupChats[group.id] || [];
+    const isGroupTyping = gTypingMembers.length > 0;
+    let groupTypingText = "";
+    if (isGroupTyping) {
+      if (gTypingMembers.length === 1) {
+        const name = resolveUserName(gTypingMembers[0]);
+        groupTypingText = `${name} is typing...`;
+      } else if (gTypingMembers.length === 2) {
+        const name1 = resolveUserName(gTypingMembers[0]);
+        const name2 = resolveUserName(gTypingMembers[1]);
+        groupTypingText = `${name1} & ${name2} are typing...`;
+      } else {
+        const name1 = resolveUserName(gTypingMembers[0]);
+        const othersCount = gTypingMembers.length - 1;
+        groupTypingText = `${name1} & ${othersCount} others are typing...`;
+      }
+    }
+
     return {
       type: 'group',
       id: group.id,
@@ -2564,8 +2735,11 @@ const combinedChats = [
       iconURL: group.iconURL || "",
       memberCount: group.members?.length || 0,
       lastMessage: msgText,
+      lastMessagePhoto: groupPhoto,
       timestamp: latestGroupTimestamps[group.id] || new Date(0),
       unreadCount: (groupUnreadCounts[group.id] || 0) + (isChatMarkedUnread(group.id) && !groupUnreadCounts[group.id] ? 1 : 0),
+      isTyping: isGroupTyping,
+      typingText: groupTypingText,
       rawGroup: group,
     };
   }),
@@ -2608,6 +2782,7 @@ const filteredCombinedChats = combinedChats.filter((chat) => {
           {filteredCombinedChats.map((chat) => (
             <div
               key={chat.id}
+              className="chat-row"
               onTouchStart={(e) => handleChatTouchStart(e, chat)}
               onTouchMove={handleChatTouchMove}
               onTouchEnd={handleChatTouchEnd}
@@ -2705,86 +2880,253 @@ const filteredCombinedChats = combinedChats.filter((chat) => {
                     </span>
                   )}
                 </div>
-                <p
-                  style={{
-                    margin: 0,
-                    marginTop: 4,
-                    color: "#BDBDBD",
-                    fontSize: "0.82rem",
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    maxWidth: "100%",
-                  }}
-                >
-                  {chat.lastMessage || "No messages yet"}
-                </p>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mt: 0.5, minWidth: 0, maxWidth: "100%" }}>
+                  {chat.lastMessagePhoto && (
+                    <Box
+                      component="img"
+                      src={chat.lastMessagePhoto}
+                      alt="Media preview"
+                      sx={{
+                        width: 20,
+                        height: 20,
+                        borderRadius: "4px",
+                        objectFit: "cover",
+                        flexShrink: 0,
+                        border: "1px solid rgba(255,255,255,0.15)",
+                        boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
+                      }}
+                    />
+                  )}
+                  {chat.isTyping ? (
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.7, minWidth: 0, flex: 1 }}>
+                      <Typography
+                        sx={{
+                          fontSize: "0.82rem",
+                          color: mode === "dark" ? "#60a5fa" : "#2563eb",
+                          fontWeight: 600,
+                          fontStyle: "italic",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {chat.typingText || "typing..."}
+                      </Typography>
+                      <Box
+                        sx={{
+                          display: "inline-flex",
+                          gap: "2.5px",
+                          alignItems: "center",
+                          flexShrink: 0,
+                          "@keyframes bmTypingDot": {
+                            "0%, 80%, 100%": { transform: "scale(0.6)", opacity: 0.35 },
+                            "40%": { transform: "scale(1.2)", opacity: 1 },
+                          },
+                        }}
+                      >
+                        <Box sx={{ width: 4, height: 4, borderRadius: "50%", bgcolor: mode === "dark" ? "#60a5fa" : "#2563eb", animation: "bmTypingDot 1.4s infinite ease-in-out", animationDelay: "0ms" }} />
+                        <Box sx={{ width: 4, height: 4, borderRadius: "50%", bgcolor: mode === "dark" ? "#60a5fa" : "#2563eb", animation: "bmTypingDot 1.4s infinite ease-in-out", animationDelay: "200ms" }} />
+                        <Box sx={{ width: 4, height: 4, borderRadius: "50%", bgcolor: mode === "dark" ? "#60a5fa" : "#2563eb", animation: "bmTypingDot 1.4s infinite ease-in-out", animationDelay: "400ms" }} />
+                      </Box>
+                    </Box>
+                  ) : (
+                    <p
+                      style={{
+                        margin: 0,
+                        color: chat.hasMissedCall ? "#f44336" : "#BDBDBD",
+                        fontSize: "0.82rem",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        maxWidth: "100%",
+                        fontWeight: chat.hasMissedCall ? 600 : 400,
+                      }}
+                    >
+                      {chat.lastMessage || "No messages yet"}
+                    </p>
+                  )}
+                </Box>
               </div>
 
-              {/* Quick Call Actions for onlyList */}
-              {chat.type === "user" && (
-                <Box sx={{ display: "flex", gap: 0.5, mr: 1 }}>
-                  <IconButton
+              {/* Right Side Container: Call back / Unread / Photo / Timestamp by default, MoreVert & Quick Call on Hover */}
+              <Box sx={{ display: "flex", alignItems: "center", flexShrink: 0, ml: 1 }}>
+                {/* 1. Always Visible: Missed Call "Call back" Button */}
+                {chat.type === "user" && chat.hasMissedCall && (
+                  <Button
                     size="small"
+                    variant="contained"
+                    startIcon={
+                      chat.missedCallType === "video" ? (
+                        <VideocamIcon sx={{ fontSize: 15 }} />
+                      ) : (
+                        <PhoneMissedIcon sx={{ fontSize: 15 }} />
+                      )
+                    }
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleInitiateCall(chat.rawUser || { id: chat.id, name: chat.name, photoURL: chat.photoURL, username: chat.username }, "audio");
+                      handleInitiateCall(
+                        chat.rawUser || {
+                          id: chat.id,
+                          uid: chat.id,
+                          name: chat.name,
+                          photoURL: chat.photoURL,
+                          username: chat.username,
+                        },
+                        chat.missedCallType || "audio"
+                      );
                     }}
-                    sx={{ color: "text.secondary", "&:hover": { color: "#00e676" } }}
-                  >
-                    <CallIcon sx={{ fontSize: "1.05rem" }} />
-                  </IconButton>
-                  <IconButton
-                    size="small"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleInitiateCall(chat.rawUser || { id: chat.id, name: chat.name, photoURL: chat.photoURL, username: chat.username }, "video");
+                    sx={{
+                      textTransform: "none",
+                      fontSize: "0.72rem",
+                      fontWeight: 700,
+                      py: 0.25,
+                      px: 1.1,
+                      mr: 0.5,
+                      borderRadius: "99px",
+                      bgcolor: "rgba(244, 67, 54, 0.12)",
+                      color: "#f44336",
+                      border: "1px solid rgba(244, 67, 54, 0.35)",
+                      boxShadow: "none",
+                      flexShrink: 0,
+                      "&:hover": {
+                        bgcolor: "#f44336",
+                        color: "#ffffff",
+                        borderColor: "#f44336",
+                      },
                     }}
-                    sx={{ color: "text.secondary", "&:hover": { color: "#2979ff" } }}
                   >
-                    <VideocamIcon sx={{ fontSize: "1.1rem" }} />
-                  </IconButton>
-                </Box>
-              )}
+                    Call back
+                  </Button>
+                )}
 
-              <IconButton
-                size="small"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setChatMenuAnchor({ mouseX: e.clientX, mouseY: e.clientY });
-                  setSelectedMenuChat(chat);
-                }}
-                sx={{
-                  color: "text.secondary",
-                  opacity: { xs: 0.6, md: 0 },
-                  transition: "opacity 0.2s",
-                  "&:hover": { color: "text.primary", opacity: 1 },
-                  ".MuiBox-root:hover &, div:hover &": { opacity: 1 },
-                  p: 0.5,
-                  mr: 0.5,
-                }}
-              >
-                <MoreVertIcon sx={{ fontSize: 18 }} />
-              </IconButton>
+                {/* 2. Always Visible: Unread Count or Media Preview Photo */}
+                {chat.unreadCount > 0 ? (
+                  <span
+                    style={{
+                      backgroundColor: mode === "dark" ? "#f1f1f1" : "#212121",
+                      color: mode === "dark" ? "#212121" : "#f1f1f1",
+                      padding: "4px 8px",
+                      borderRadius: "50%",
+                      fontSize: "0.75rem",
+                      fontWeight: 800,
+                      marginRight: "4px",
+                    }}
+                  >
+                    {chat.unreadCount}
+                  </span>
+                ) : chat.lastMessagePhoto ? (
+                  <Box
+                    component="img"
+                    src={chat.lastMessagePhoto}
+                    alt="Media preview"
+                    sx={{
+                      width: 20,
+                      height: 20,
+                      borderRadius: "4px",
+                      objectFit: "cover",
+                      flexShrink: 0,
+                      mr: 0.5,
+                      border: "1px solid rgba(255,255,255,0.15)",
+                      boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
+                    }}
+                  />
+                ) : null}
 
-              {chat.unreadCount > 0 ? (
-                <span
-                  style={{
-                    backgroundColor: buttonWeatherBg,
-                    color: "#212121",
-                    padding: "4px 8px",
-                    borderRadius: "50%",
-                    fontSize: "0.75rem",
-                    fontWeight: 800,
+                {/* 3. Default Timestamp (Only shown when no Call back, Unread, or Photo; hidden on hover) */}
+                {!(chat.type === "user" && chat.hasMissedCall) &&
+                  chat.unreadCount === 0 &&
+                  !chat.lastMessagePhoto && (
+                    <Box
+                      component="span"
+                      sx={{
+                        fontSize: "11px",
+                        color: mode === "dark" ? "#9e9e9e" : "#757575",
+                        display: "inline-block",
+                        ".chat-row:hover &": {
+                          display: "none",
+                        },
+                      }}
+                    >
+                      {formatTimestamp(chat.timestamp)}
+                    </Box>
+                  )}
+
+                {/* 4. Hover View: Quick Call Icons (if no missed call) + MoreVert Menu Icon */}
+                <Box
+                  sx={{
+                    display: "none",
+                    alignItems: "center",
+                    ".chat-row:hover &": {
+                      display: "flex",
+                    },
                   }}
                 >
-                  {chat.unreadCount}
-                </span>
-              ) : (
-                <span style={{ fontSize: "11px", color: "#888" }}>
-                  {formatTimestamp(chat.timestamp)}
-                </span>
-              )}
+                  {chat.type === "user" && !chat.hasMissedCall && (
+                    <Box sx={{ display: "flex", gap: 0.5, mr: 0.5 }}>
+                      <IconButton
+                        size="small"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleInitiateCall(
+                            chat.rawUser || {
+                              id: chat.id,
+                              uid: chat.id,
+                              name: chat.name,
+                              photoURL: chat.photoURL,
+                              username: chat.username,
+                            },
+                            "audio"
+                          );
+                        }}
+                        sx={{
+                          color: "text.secondary",
+                          "&:hover": { color: "#00e676" },
+                        }}
+                      >
+                        <CallIcon sx={{ fontSize: "1.05rem" }} />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleInitiateCall(
+                            chat.rawUser || {
+                              id: chat.id,
+                              uid: chat.id,
+                              name: chat.name,
+                              photoURL: chat.photoURL,
+                              username: chat.username,
+                            },
+                            "video"
+                          );
+                        }}
+                        sx={{
+                          color: "text.secondary",
+                          "&:hover": { color: "#2979ff" },
+                        }}
+                      >
+                        <VideocamIcon sx={{ fontSize: "1.1rem" }} />
+                      </IconButton>
+                    </Box>
+                  )}
+
+                  <IconButton
+                    size="small"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setChatMenuAnchor({ mouseX: e.clientX, mouseY: e.clientY });
+                      setSelectedMenuChat(chat);
+                    }}
+                    sx={{
+                      color: "text.secondary",
+                      "&:hover": { color: "text.primary" },
+                      p: 0.5,
+                    }}
+                  >
+                    <MoreVertIcon sx={{ fontSize: 18 }} />
+                  </IconButton>
+                </Box>
+              </Box>
             </div>
           ))}
           {renderChatActionMenuAndDialogs()}
@@ -2978,7 +3320,7 @@ sx={{
                       ? "#000000"
                       : "#ffffff"
                     : "text.secondary",
-                boxShadow: mode === "dark" ? 'inset 0 1px 1px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(0,0,0,0.4)' : 'inset 0 1px 1px rgba(255, 255, 255, 0.21), inset 0 -1px 1px rgba(0,0,0,0.1)',
+                boxShadow: mode === "dark" ? 'inset 0 1px 1px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(0,0,0,0.4)' : 'inset 0 1px 1px rgba(255, 255, 255, 0.21), inset 0 -1px 3px rgba(0,0,0,0.02)',
                 border:
                   activeTab === tab.id
                     ? `0px solid ${mode === "dark" ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.15)"}`
@@ -3244,33 +3586,6 @@ sx={{
   </MenuItem>
 </Menu>
 
-
-
-      {/* {notification && (
-        <div
-          style={{
-            position: 'fixed',
-            display: 'flex',
-            flexDirection: 'row',
-            top: '20px',
-            right: '20px',
-            backgroundColor: '#444444ea',
-            backdropFilter: 'blur(80px)',
-            color: '#f0f0f0',
-            padding: '10px 20px',
-            borderRadius: '12px',
-            width: '80vw',
-            height: 'auto',
-            mx: "auto",
-            boxShadow: '0 4px 6px rgba(0, 0, 0, 0.06)',
-            fontSize: '14px',
-            zIndex: 1000,
-          }}
-        >
-          <Avatar src={notification.photoURL} style={{marginRight: '20px'}}></Avatar><div><strong style={{color: '#fff', fontSize: '16px'}}>{notification.user}</strong> <br></br> {notification.message}</div>
-        </div>
-      )} */}
-
       <div>
         {/* Desktop & Mobile Chat Filter Tabs */}
 
@@ -3319,7 +3634,7 @@ sx={{
                       height: 44,
                       borderRadius: "50%",
                       marginRight: 2,
-                      boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                      boxShadow: "none",
                     }}
                   >
                     {peerName?.[0] || "U"}
@@ -3391,7 +3706,7 @@ sx={{
                         }}
                         sx={{
                           bgcolor: isMissed ? "#f4433611" : mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)",
-                          boxShadow: mode === "dark" ? 'inset 0 1px 1px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(0,0,0,0.4)' : 'inset 0 1px 1px rgba(255, 255, 255, 0.71), inset 0 -1px 1px rgba(0,0,0,0.1)',
+                          boxShadow: mode === "dark" ? 'inset 0 1px 1px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(0,0,0,0.4)' : 'inset 0 1px 1px rgba(255, 255, 255, 0.71), inset 0 -1px 2px rgba(0,0,0,0.01)',
                           color: isMissed ? "#ff1100b3" : mode === "dark" ? "#fff" : "#000",
                           "&:hover": {
                             bgcolor: isVid ? "rgba(255, 255, 255, 0.15)" : "rgba(0, 0, 0, 0.15)",
@@ -3448,6 +3763,7 @@ sx={{
           filteredCombinedChats.map((chat) => (
           <Box
             key={chat.id}
+            className="chat-row"
             onTouchStart={(e) => handleChatTouchStart(e, chat)}
             onTouchMove={handleChatTouchMove}
             onTouchEnd={handleChatTouchEnd}
@@ -3475,21 +3791,12 @@ sx={{
               backgroundColor: selectedChatId === chat.id 
                 ? (mode === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)") 
                 : (mode === "dark" ? "rgba(255,255,255,0)" : "rgba(0,0,0,0)"),
-              border: selectedChatId === chat.id
-                ? `0px solid transparent`
-                : `0px solid transparent`,
+              border: `0px solid transparent`,
               cursor: 'pointer',
               transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
               "&:hover": {
                 backgroundColor: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
                 transform: "translateX(0px)",
-                "& .chat-quick-call-actions": {
-                  opacity: 1,
-                  pointerEvents: "auto",
-                },
-                "& .chat-more-dots": {
-                  opacity: 1,
-                },
               },
             }}
           >
@@ -3557,69 +3864,213 @@ sx={{
                     color: '#00cc1bff',
                     fontWeight: 700,
                   }}>
-                    {chat.name.includes("Dev") ? "🧪 Dev Beta" : "🔒 Beta"}
+                    {chat.name.includes("Dev") ? "Dev Beta" : "Beta"}
                   </span>
                 )}
               </div>
-              <p
-                style={{
-                  margin: 0,
-                  marginTop: 4,
-                  fontSize: "0.82rem",
-                  color: chat.unreadCount > 0 ? theme.palette.text.primary : theme.palette.text.secondary,
-                  fontWeight: chat.unreadCount > 0 ? 600 : 400,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: '100%',
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 0.75,
+                  mt: 0.5,
+                  minWidth: 0,
+                  maxWidth: "100%",
                 }}
               >
-                {chat.lastMessage || 'No messages yet'}
-              </p>
+                {chat.isTyping ? (
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.7, minWidth: 0, flex: 1 }}>
+                    <Typography
+                      sx={{
+                        fontSize: "0.82rem",
+                        color: mode === "dark" ? "#60a5fa" : "#2563eb",
+                        fontWeight: 600,
+                        fontStyle: "italic",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {chat.typingText || "typing..."}
+                    </Typography>
+                    <Box
+                      sx={{
+                        display: "inline-flex",
+                        gap: "2.5px",
+                        alignItems: "center",
+                        flexShrink: 0,
+                        "@keyframes bmTypingDot": {
+                          "0%, 80%, 100%": { transform: "scale(0.6)", opacity: 0.35 },
+                          "40%": { transform: "scale(1.2)", opacity: 1 },
+                        },
+                      }}
+                    >
+                      <Box sx={{ width: 4, height: 4, borderRadius: "50%", bgcolor: mode === "dark" ? "#60a5fa" : "#2563eb", animation: "bmTypingDot 1.4s infinite ease-in-out", animationDelay: "0ms" }} />
+                      <Box sx={{ width: 4, height: 4, borderRadius: "50%", bgcolor: mode === "dark" ? "#60a5fa" : "#2563eb", animation: "bmTypingDot 1.4s infinite ease-in-out", animationDelay: "200ms" }} />
+                      <Box sx={{ width: 4, height: 4, borderRadius: "50%", bgcolor: mode === "dark" ? "#60a5fa" : "#2563eb", animation: "bmTypingDot 1.4s infinite ease-in-out", animationDelay: "400ms" }} />
+                    </Box>
+                  </Box>
+                ) : (
+                  <Typography
+                    noWrap
+                    sx={{
+                      margin: 0,
+                      fontSize: "0.82rem",
+                      color: chat.hasMissedCall
+                        ? "#f44336"
+                        : chat.unreadCount > 0
+                        ? theme.palette.text.primary
+                        : theme.palette.text.secondary,
+                      fontWeight: chat.unreadCount > 0 || chat.hasMissedCall ? 600 : 400,
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      minWidth: 0,
+                      flex: 1,
+                    }}
+                  >
+                    {chat.lastMessage || "No messages yet"}
+                  </Typography>
+                )}
+              </Box>
             </div>
 
-            {/* Context menu 3-dots button */}
-            <IconButton
-              className="chat-more-dots"
-              size="small"
-              onClick={(e) => {
-                e.stopPropagation();
-                setChatMenuAnchor({ mouseX: e.clientX, mouseY: e.clientY });
-                setSelectedMenuChat(chat);
-              }}
-              sx={{
-                color: "text.secondary",
-                opacity: { xs: 0, md: 0 },
-                transition: "opacity 0.2s ease",
-                "&:hover": { color: "text.primary", opacity: { xs: 0, md: 1 } },
-                p: 0.5,
-                mr: 0.5,
-                flexShrink: 0,
-              }}
-            >
-              <MoreVertIcon sx={{ fontSize: 18 }} />
-            </IconButton>
+            {/* Right Side Container: Call back / Unread / Photo / Timestamp by default, MoreVert & Quick Call on Hover */}
+            <Box sx={{ display: "flex", alignItems: "center", flexShrink: 0, ml: 0.5 }}>
+              {/* 1. Always Visible: Missed Call "Call back" Button */}
+              {chat.type === "user" && chat.hasMissedCall && (
+                <Tooltip title={`Call back (${chat.missedCallType === "video" ? "Video" : "Voice"})`}>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    startIcon={
+                      chat.missedCallType === "video" ? (
+                        <VideocamIcon sx={{ fontSize: 15 }} />
+                      ) : (
+                        <PhoneMissedIcon sx={{ fontSize: 15 }} />
+                      )
+                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleInitiateCall(
+                        chat.rawUser || {
+                          id: chat.id,
+                          uid: chat.id,
+                          name: chat.name,
+                          photoURL: chat.photoURL,
+                          username: chat.username,
+                        },
+                        chat.missedCallType || "audio"
+                      );
+                    }}
+                    sx={{
+                      textTransform: "none",
+                      fontSize: "0.72rem",
+                      fontWeight: 700,
+                      py: 0.25,
+                      px: 1.1,
+                      mr: 0.5,
+                      borderRadius: "99px",
+                      bgcolor: "rgba(244, 67, 54, 0.12)",
+                      color: "#f44336",
+                      border: "0px solid rgba(244, 67, 54, 0.35)",
+                      boxShadow: "none",
+                      flexShrink: 0,
+                      "&:hover": {
+                        bgcolor: "#f44336",
+                        color: "#ffffff",
+                        borderColor: "#f44336",
+                        boxShadow: "0 2px 8px rgba(244, 67, 54, 0.35)",
+                      },
+                    }}
+                  >
+                    Call back
+                  </Button>
+                </Tooltip>
+              )}
 
-            <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", flexShrink: 0, ml: 0.5 }}>
-              <Typography variant="caption" sx={{ fontSize: '11px', color: chat.unreadCount > 0 ? theme.palette.primary.main : '#919191', fontWeight: chat.unreadCount > 0 ? 700 : 500 }}>
-                {formatTimestamp(chat.timestamp)}
-              </Typography>
-              {chat.unreadCount > 0 && (
+              {/* 2. Always Visible: Unread Count or Media Preview Photo */}
+              {chat.unreadCount > 0 ? (
                 <Box
+                  component="span"
                   sx={{
-                    mt: 0.5,
                     px: 0.8,
                     py: 0.15,
+                    mr: 0.5,
                     borderRadius: "99px",
-                    bgcolor: theme.palette.primary.main,
-                    color: "#fff",
-                    fontSize: "0.68rem",
+                    bgcolor: mode === "dark" ? "#f1f1f1" : "#212121",
+                    color: mode === "dark" ? "#212121" : "#f1f1f1",
+                    fontSize: "0.72rem",
                     fontWeight: 800,
                   }}
                 >
                   {chat.unreadCount}
                 </Box>
-              )}
+              ) : chat.lastMessagePhoto ? (
+                <Box
+                  component="img"
+                  src={chat.lastMessagePhoto}
+                  alt="Media preview"
+                  sx={{
+                    width: 25,
+                    height: 40,
+                    borderRadius: "4px",
+                    objectFit: "cover",
+                    flexShrink: 0,
+                    mr: 0.5,
+                    border: "0px solid rgba(255,255,255,0.15)",
+                    boxShadow: "none",
+                  }}
+                />
+              ) : null}
+
+              {/* 3. Default Timestamp (Only shown when no Call back, Unread, or Photo; hidden on hover) */}
+              {!(chat.type === "user" && chat.hasMissedCall) &&
+                chat.unreadCount === 0 &&
+                !chat.lastMessagePhoto && (
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontSize: "11px",
+                      color: "#919191",
+                      fontWeight: 500,
+                      display: "inline-block",
+                      ".chat-row:hover &": {
+                        display: "none",
+                      },
+                    }}
+                  >
+                    {formatTimestamp(chat.timestamp)}
+                  </Typography>
+                )}
+
+              {/* 4. Hover View: Quick Call Icons (if no missed call) + MoreVert Menu Icon */}
+              <Box
+                sx={{
+                  display: "none",
+                  alignItems: "center",
+                  ".chat-row:hover &": {
+                    display: "flex",
+                  },
+                }}
+              >
+                <IconButton
+                  size="small"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setChatMenuAnchor({ mouseX: e.clientX, mouseY: e.clientY });
+                    setSelectedMenuChat(chat);
+                  }}
+                  sx={{
+                    color: "text.secondary",
+                    "&:hover": { color: "text.primary" },
+                    p: 0.5,
+                    flexShrink: 0,
+                  }}
+                >
+                  <MoreVertIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+              </Box>
             </Box>
           </Box>
         ))
@@ -5235,7 +5686,7 @@ const MutualSection = ({ title, items, onItemClick, showMessageBadge = false }) 
 );
 
 // Instagram-style floating mini profile overlay
-const MiniProfileOverlay = ({ open, onClose, person, onMessage, onViewProfile, mode, theme }) => {
+const MiniProfileOverlay = ({ open, onClose, person, onMessage, onViewProfile, mode }) => {
   if (!open || !person) return null;
 
   return (

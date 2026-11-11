@@ -41,6 +41,7 @@ import ExitToAppOutlinedIcon from "@mui/icons-material/ExitToAppOutlined";
 import { isValidImageUrl, safeImageUrl } from "../utils/uiHelpers";
 import { formatMessageSnippet } from "../utils/chatHelpers";
 import ChatListSkeleton from "./chats_components/ChatListSkeleton";
+import { getCachedUser, setCachedUser } from "../utils/chatCache";
 import { format, isToday, isYesterday } from "date-fns";
 import { db } from "../firebase";
 import { useAuth } from "../hooks/useAuth";
@@ -105,11 +106,16 @@ const ChatList = ({
   const [unreadCounts, setUnreadCounts] = useState({});
   const [latestMessages, setLatestMessages] = useState({});
   const [latestTimestamps, setLatestTimestamps] = useState({});
+  const [latestPhotos, setLatestPhotos] = useState({});
 
   const [userGroups, setUserGroups] = useState([]);
   const [groupUnreadCounts, setGroupUnreadCounts] = useState({});
   const [latestGroupMessages, setLatestGroupMessages] = useState({});
   const [latestGroupTimestamps, setLatestGroupTimestamps] = useState({});
+  const [latestGroupPhotos, setLatestGroupPhotos] = useState({});
+  const [typingChats, setTypingChats] = useState({});
+  const [typingGroupChats, setTypingGroupChats] = useState({});
+  const [memberProfiles, setMemberProfiles] = useState({});
   const [loading, setLoading] = useState(true);
 
   // New Friend / Group Dialog States
@@ -208,19 +214,34 @@ const ChatList = ({
     const unsub = onSnapshot(chatsQ, (snap) => {
       const msgs = {};
       const tsMap = {};
+      const photoMap = {};
+      const typingMap = {};
       snap.forEach((docSnap) => {
         const data = docSnap.data();
         const otherUid = (data.users || []).find((u) => u !== currentUser.uid);
-        if (otherUid && data.lastMessage) {
-          const raw = data.lastMessage;
-          const text = typeof raw === "string" ? raw : (raw.text || "No messages yet");
-          const ts = raw.timestamp?.toDate ? raw.timestamp.toDate() : (raw.timestamp ? new Date(raw.timestamp) : new Date(0));
-          msgs[otherUid] = text;
-          tsMap[otherUid] = ts;
+        if (otherUid) {
+          const drafts = data.drafts || {};
+          const val = drafts[otherUid];
+          const isDraftTyping = Boolean(
+            val && (typeof val === "string" ? val.trim().length > 0 : Boolean(val))
+          );
+          typingMap[otherUid] = isDraftTyping;
+
+          if (data.lastMessage) {
+            const raw = data.lastMessage;
+            const text = typeof raw === "string" ? raw : (raw.text || "No messages yet");
+            const ts = raw.timestamp?.toDate ? raw.timestamp.toDate() : (raw.timestamp ? new Date(raw.timestamp) : new Date(0));
+            const photo = raw.dataUri || raw.imageUrl || (Array.isArray(raw.images) && raw.images[0]) || null;
+            msgs[otherUid] = text;
+            tsMap[otherUid] = ts;
+            if (photo) photoMap[otherUid] = photo;
+          }
         }
       });
       setLatestMessages((prev) => ({ ...prev, ...msgs }));
       setLatestTimestamps((prev) => ({ ...prev, ...tsMap }));
+      setLatestPhotos((prev) => ({ ...prev, ...photoMap }));
+      setTypingChats(typingMap);
     }, (err) => {
       console.warn("Direct chats snapshot error in ChatList:", err);
     });
@@ -243,8 +264,10 @@ const ChatList = ({
             const data = snap.docs[0].data();
             const msg = formatMessageSnippet(data);
             const ts = data.timestamp?.toDate?.() || (data.timestamp ? new Date(data.timestamp) : new Date(0));
+            const photo = data.dataUri || data.imageUrl || (Array.isArray(data.images) && data.images[0]) || null;
             setLatestMessages((prev) => ({ ...prev, [friendId]: msg }));
             setLatestTimestamps((prev) => ({ ...prev, [friendId]: ts }));
+            if (photo) setLatestPhotos((prev) => ({ ...prev, [friendId]: photo }));
           }
         }).catch(() => {});
       }
@@ -264,17 +287,29 @@ const ChatList = ({
       const gMsgs = {};
       const gTs = {};
       const gUnreads = {};
+      const gPhotos = {};
+      const gTyping = {};
 
       snapshot.forEach((docSnap) => {
         const groupData = { id: docSnap.id, ...docSnap.data() };
         groups.push(groupData);
 
+        const drafts = groupData.drafts || {};
+        const typingUids = Object.entries(drafts)
+          .filter(([uid, val]) => uid !== currentUser.uid && Boolean(typeof val === "string" ? val.trim().length > 0 : Boolean(val)))
+          .map(([uid]) => uid);
+        if (typingUids.length > 0) {
+          gTyping[docSnap.id] = typingUids;
+        }
+
         if (groupData.lastMessage) {
           const rawMsg = groupData.lastMessage;
           const msg = typeof rawMsg === "string" ? rawMsg : (rawMsg.text || "No messages yet");
           const ts = rawMsg.timestamp?.toDate ? rawMsg.timestamp.toDate() : (rawMsg.timestamp ? new Date(rawMsg.timestamp) : new Date());
+          const photo = rawMsg.dataUri || rawMsg.imageUrl || (Array.isArray(rawMsg.images) && rawMsg.images[0]) || null;
           gMsgs[docSnap.id] = msg;
           gTs[docSnap.id] = ts;
+          if (photo) gPhotos[docSnap.id] = photo;
 
           const isSelected = selectedChatId === docSnap.id;
           const isSentByMe = rawMsg.senderId === currentUser.uid;
@@ -296,8 +331,10 @@ const ChatList = ({
               const d = msgSnap.docs[0].data();
               const snippet = formatMessageSnippet(d);
               const ts = d.timestamp?.toDate ? d.timestamp.toDate() : (d.timestamp ? new Date(d.timestamp) : new Date(0));
+              const photo = d.dataUri || d.imageUrl || (Array.isArray(d.images) && d.images[0]) || null;
               setLatestGroupMessages((prev) => ({ ...prev, [docSnap.id]: snippet }));
               setLatestGroupTimestamps((prev) => ({ ...prev, [docSnap.id]: ts }));
+              if (photo) setLatestGroupPhotos((prev) => ({ ...prev, [docSnap.id]: photo }));
               setDoc(doc(db, "groupChats", docSnap.id), {
                 lastMessage: {
                   text: snippet,
@@ -315,6 +352,8 @@ const ChatList = ({
       setUserGroups(groups);
       setLatestGroupMessages((prev) => ({ ...prev, ...gMsgs }));
       setLatestGroupTimestamps((prev) => ({ ...prev, ...gTs }));
+      setLatestGroupPhotos((prev) => ({ ...prev, ...gPhotos }));
+      setTypingGroupChats(gTyping);
       setGroupUnreadCounts((prev) => {
         const next = { ...prev };
         Object.entries(gUnreads).forEach(([gid, count]) => {
@@ -769,28 +808,107 @@ const ChatList = ({
     }
   };
 
+  // Fetch missing profiles for any typing members in group chats
+  useEffect(() => {
+    const allUids = new Set();
+    Object.values(typingGroupChats).forEach((uids) => {
+      if (Array.isArray(uids)) {
+        uids.forEach((uid) => {
+          if (uid && uid !== currentUser?.uid) {
+            allUids.add(uid);
+          }
+        });
+      }
+    });
+
+    allUids.forEach((uid) => {
+      if (memberProfiles[uid]) return;
+      const cached = getCachedUser(uid);
+      if (cached) {
+        setMemberProfiles((prev) => ({ ...prev, [uid]: cached }));
+        return;
+      }
+      const friend = friendUsers.find((f) => f.id === uid || f.uid === uid);
+      if (friend) {
+        setMemberProfiles((prev) => ({ ...prev, [uid]: friend }));
+        return;
+      }
+      getDoc(doc(db, "users", uid))
+        .then((snap) => {
+          if (snap.exists()) {
+            const data = { id: snap.id, uid: snap.id, ...snap.data() };
+            setCachedUser(uid, data);
+            setMemberProfiles((prev) => ({ ...prev, [uid]: data }));
+          }
+        })
+        .catch(() => {});
+    });
+  }, [typingGroupChats, currentUser?.uid, friendUsers, memberProfiles]);
+
+  const resolveUserName = (uid) => {
+    if (!uid) return "Someone";
+    if (nicknames[uid]) return nicknames[uid];
+    const friend = friendUsers.find((f) => f.id === uid || f.uid === uid);
+    if (friend) return friend.name || friend.displayName || friend.username || "Member";
+    const profile = memberProfiles[uid] || getCachedUser(uid);
+    if (profile) return profile.name || profile.displayName || profile.username || "Member";
+    return "Someone";
+  };
+
   // Combine direct and group chats
   const combinedChats = [
-    ...friendUsers.map((user) => ({
-      type: "user",
-      id: user.id,
-      name: nicknames[user.id] || user.name || user.username || "Friend",
-      photoURL: user.photoURL,
-      lastMessage: latestMessages[user.id] || "Start a conversation",
-      timestamp: latestTimestamps[user.id] || new Date(0),
-      unreadCount: selectedChatId === user.id ? 0 : ((unreadCounts[user.id] || 0) + (isChatMarkedUnread(user.id) && !unreadCounts[user.id] ? 1 : 0)),
-      rawData: user,
-    })),
-    ...userGroups.map((group) => ({
-      type: "group",
-      id: group.id,
-      name: group.name || "Group Chat",
-      iconURL: group.iconURL,
-      lastMessage: latestGroupMessages[group.id] || "No messages yet",
-      timestamp: latestGroupTimestamps[group.id] || new Date(0),
-      unreadCount: selectedChatId === group.id ? 0 : ((groupUnreadCounts[group.id] || 0) + (isChatMarkedUnread(group.id) && !groupUnreadCounts[group.id] ? 1 : 0)),
-      rawData: group,
-    })),
+    ...friendUsers.map((user) => {
+      const isTyping = Boolean(typingChats[user.id]);
+      const personName = nicknames[user.id] || user.name || user.username || user.displayName || "Friend";
+      const typingText = isTyping ? `${personName} is typing...` : "";
+
+      return {
+        type: "user",
+        id: user.id,
+        name: personName,
+        photoURL: user.photoURL,
+        lastMessage: latestMessages[user.id] || "Start a conversation",
+        lastMessagePhoto: latestPhotos[user.id] || null,
+        timestamp: latestTimestamps[user.id] || new Date(0),
+        unreadCount: selectedChatId === user.id ? 0 : ((unreadCounts[user.id] || 0) + (isChatMarkedUnread(user.id) && !unreadCounts[user.id] ? 1 : 0)),
+        isTyping,
+        typingText,
+        rawData: user,
+      };
+    }),
+    ...userGroups.map((group) => {
+      const gTypingMembers = typingGroupChats[group.id] || [];
+      const isGroupTyping = gTypingMembers.length > 0;
+      let groupTypingText = "";
+      if (isGroupTyping) {
+        if (gTypingMembers.length === 1) {
+          const name = resolveUserName(gTypingMembers[0]);
+          groupTypingText = `${name} is typing...`;
+        } else if (gTypingMembers.length === 2) {
+          const name1 = resolveUserName(gTypingMembers[0]);
+          const name2 = resolveUserName(gTypingMembers[1]);
+          groupTypingText = `${name1} & ${name2} are typing...`;
+        } else {
+          const name1 = resolveUserName(gTypingMembers[0]);
+          const othersCount = gTypingMembers.length - 1;
+          groupTypingText = `${name1} & ${othersCount} others are typing...`;
+        }
+      }
+
+      return {
+        type: "group",
+        id: group.id,
+        name: group.name || "Group Chat",
+        iconURL: group.iconURL,
+        lastMessage: latestGroupMessages[group.id] || "No messages yet",
+        lastMessagePhoto: latestGroupPhotos[group.id] || group.lastMessage?.dataUri || group.lastMessage?.imageUrl || null,
+        timestamp: latestGroupTimestamps[group.id] || new Date(0),
+        unreadCount: selectedChatId === group.id ? 0 : ((groupUnreadCounts[group.id] || 0) + (isChatMarkedUnread(group.id) && !groupUnreadCounts[group.id] ? 1 : 0)),
+        isTyping: isGroupTyping,
+        typingText: groupTypingText,
+        rawData: group,
+      };
+    }),
   ]
     .filter((chat) => {
       // Search filter
@@ -1244,26 +1362,115 @@ const ChatList = ({
                       alignItems: "center",
                     }}
                   >
-                    <Typography
-                      variant="body2"
+                    <Box
                       sx={{
-                        fontSize: "0.82rem",
-                        color:
-                          chat.unreadCount > 0
-                            ? isDark
-                              ? "#fff"
-                              : "#000"
-                            : isDark
-                            ? "rgba(255,255,255,0.55)"
-                            : "rgba(0,0,0,0.55)",
-                        fontWeight: chat.unreadCount > 0 ? 600 : 400,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 0.75,
+                        minWidth: 0,
+                        flex: 1,
                       }}
                     >
-                      {chat.lastMessage}
-                    </Typography>
+                      {chat.lastMessagePhoto && (
+                        <Box
+                          component="img"
+                          src={chat.lastMessagePhoto}
+                          alt="Media preview"
+                          sx={{
+                            width: 20,
+                            height: 20,
+                            borderRadius: "4px",
+                            objectFit: "cover",
+                            flexShrink: 0,
+                            border: "1px solid rgba(255,255,255,0.15)",
+                            boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
+                          }}
+                        />
+                      )}
+                      {chat.isTyping ? (
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 0.7, minWidth: 0, flex: 1 }}>
+                          <Typography
+                            sx={{
+                              fontSize: "0.82rem",
+                              color: isDark ? "#60a5fa" : "#2563eb",
+                              fontWeight: 600,
+                              fontStyle: "italic",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {chat.typingText || "typing..."}
+                          </Typography>
+                          <Box
+                            sx={{
+                              display: "inline-flex",
+                              gap: "2.5px",
+                              alignItems: "center",
+                              flexShrink: 0,
+                              "@keyframes bmTypingDot": {
+                                "0%, 80%, 100%": { transform: "scale(0.6)", opacity: 0.35 },
+                                "40%": { transform: "scale(1.2)", opacity: 1 },
+                              },
+                            }}
+                          >
+                            <Box
+                              sx={{
+                                width: 4,
+                                height: 4,
+                                borderRadius: "50%",
+                                bgcolor: isDark ? "#60a5fa" : "#2563eb",
+                                animation: "bmTypingDot 1.4s infinite ease-in-out",
+                                animationDelay: "0ms",
+                              }}
+                            />
+                            <Box
+                              sx={{
+                                width: 4,
+                                height: 4,
+                                borderRadius: "50%",
+                                bgcolor: isDark ? "#60a5fa" : "#2563eb",
+                                animation: "bmTypingDot 1.4s infinite ease-in-out",
+                                animationDelay: "200ms",
+                              }}
+                            />
+                            <Box
+                              sx={{
+                                width: 4,
+                                height: 4,
+                                borderRadius: "50%",
+                                bgcolor: isDark ? "#60a5fa" : "#2563eb",
+                                animation: "bmTypingDot 1.4s infinite ease-in-out",
+                                animationDelay: "400ms",
+                              }}
+                            />
+                          </Box>
+                        </Box>
+                      ) : (
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            fontSize: "0.82rem",
+                            color:
+                              chat.unreadCount > 0
+                                ? isDark
+                                  ? "#fff"
+                                  : "#000"
+                                : isDark
+                                ? "rgba(255,255,255,0.55)"
+                                : "rgba(0,0,0,0.55)",
+                            fontWeight: chat.unreadCount > 0 ? 600 : 400,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                            flex: 1,
+                            minWidth: 0,
+                          }}
+                        >
+                          {chat.lastMessage}
+                        </Typography>
+                      )}
+                    </Box>
 
                     {chat.unreadCount > 0 && (
                       <Box

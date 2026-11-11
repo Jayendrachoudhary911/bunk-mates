@@ -402,16 +402,24 @@ export function useGroupChatSync(groupName) {
       }
 
       const isTyping = Boolean(text && String(text).trim());
-      updateDoc(groupDocRef, {
-        [`drafts.${currentUser.uid}`]: isTyping,
-      }).catch(() => {});
+      setDoc(
+        groupDocRef,
+        {
+          [`drafts.${currentUser.uid}`]: isTyping,
+        },
+        { merge: true }
+      ).catch(() => {});
 
       if (isTyping) {
         typingTimeoutRef.current = setTimeout(() => {
-          updateDoc(groupDocRef, {
-            [`drafts.${currentUser.uid}`]: false,
-          }).catch(() => {});
-        }, 2500);
+          setDoc(
+            groupDocRef,
+            {
+              [`drafts.${currentUser.uid}`]: false,
+            },
+            { merge: true }
+          ).catch(() => {});
+        }, 3000);
       }
     },
     [groupName, currentUser?.uid]
@@ -422,9 +430,13 @@ export function useGroupChatSync(groupName) {
     return () => {
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       if (groupName && currentUser?.uid) {
-        updateDoc(doc(db, "groupChats", groupName), {
-          [`drafts.${currentUser.uid}`]: false,
-        }).catch(() => {});
+        setDoc(
+          doc(db, "groupChats", groupName),
+          {
+            [`drafts.${currentUser.uid}`]: false,
+          },
+          { merge: true }
+        ).catch(() => {});
       }
     };
   }, [groupName, currentUser?.uid]);
@@ -605,6 +617,7 @@ export function useGroupChatSync(groupName) {
             : cardData
             ? "Card"
             : "Attachment");
+        const photoUrl = msgData.dataUri || (Array.isArray(images) && images[0]) || msgData.imageUrl || null;
 
         setDoc(
           doc(db, "groupChats", groupName),
@@ -614,6 +627,7 @@ export function useGroupChatSync(groupName) {
               senderId: effectiveUser.uid,
               senderName: senderDisplayName,
               timestamp: serverTimestamp(),
+              ...(photoUrl ? { dataUri: photoUrl, imageUrl: photoUrl } : {}),
             },
             lastMessageTimestamp: serverTimestamp(),
             updatedAt: serverTimestamp(),

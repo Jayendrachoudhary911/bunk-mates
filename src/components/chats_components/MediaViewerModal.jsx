@@ -143,7 +143,8 @@ const MediaViewerModal = ({
   }, [open, handlePrev, handleNext, onClose, resetTransform]);
 
   const currentImg = imagesList[currentIndex] || imageUrl;
-  const currentCaption = (captions && captions[currentImg]) || (currentIndex === 0 ? caption : "") || "";
+  const currentCaption =
+    (captions && captions[currentImg]) || (currentIndex === 0 ? caption : "") || "";
   if (!open || !currentImg) return null;
 
   const handleDownload = () => {
@@ -168,37 +169,54 @@ const MediaViewerModal = ({
       open={open}
       onClose={onClose}
       fullScreen
+      sx={{
+        "& .MuiDialog-container": {
+          width: "100%",
+          height: "100%",
+          overflow: "hidden",
+        },
+      }}
       PaperProps={{
         sx: {
           bgcolor: "rgba(10, 10, 12, 0.98)",
           display: "flex",
           flexDirection: "column",
-          alignItems: "center",
+          alignItems: "stretch",
           justifyContent: "space-between",
           p: 0,
+          m: 0,
+          width: "100%",
+          maxWidth: "100%",
+          height: "100%",
+          maxHeight: "100%",
+          boxSizing: "border-box",
           overflow: "hidden",
+          borderRadius: 0,
         },
       }}
     >
-      {/* ─── Top Controls ─── */}
+      {/* ─── Top Controls (Auto-Adapts to Display Width) ─── */}
       <Box
         sx={{
           width: "100%",
+          boxSizing: "border-box",
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          px: { xs: 1.5, sm: 3 },
+          px: { xs: 1.5, sm: 3, md: 4 },
           py: 1.5,
           zIndex: 25,
+          flexShrink: 0,
           background:
             "linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.3) 70%, transparent 100%)",
         }}
       >
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
           <Typography
+            noWrap
             sx={{
               color: "rgba(255, 255, 255, 0.9)",
-              fontSize: "0.95rem",
+              fontSize: { xs: "0.85rem", sm: "0.95rem" },
               fontWeight: 600,
               letterSpacing: "0.3px",
             }}
@@ -218,6 +236,7 @@ const MediaViewerModal = ({
                 color: "#38bdf8",
                 fontWeight: 700,
                 fontSize: "0.75rem",
+                flexShrink: 0,
               }}
             >
               {Math.round(zoom * 100)}%
@@ -226,41 +245,16 @@ const MediaViewerModal = ({
         </Box>
 
         {/* Action Controls Toolbar */}
-        <Box sx={{ display: "flex", gap: { xs: 0.8, sm: 1.2 }, alignItems: "center" }}>
-          {/* Zoom Out */}
-          <Tooltip title="Zoom Out (-)">
-            <IconButton
-              onClick={handleZoomOut}
-              disabled={zoom <= 0.5}
-              sx={{
-                bgcolor: "rgba(255, 255, 255, 0.1)",
-                color: "#fff",
-                "&:hover": { bgcolor: "rgba(255, 255, 255, 0.22)" },
-                "&.Mui-disabled": { opacity: 0.4, color: "#fff" },
-              }}
-              size="small"
-            >
-              <ZoomOutIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+        <Box
+          sx={{
+            display: "flex",
+            gap: { xs: 0.6, sm: 1.2 },
+            alignItems: "center",
+            flexShrink: 0,
+          }}
+        >
 
-          {/* Zoom In */}
-          <Tooltip title="Zoom In (+)">
-            <IconButton
-              onClick={handleZoomIn}
-              disabled={zoom >= 3.5}
-              sx={{
-                bgcolor: "rgba(255, 255, 255, 0.1)",
-                color: "#fff",
-                "&:hover": { bgcolor: "rgba(255, 255, 255, 0.22)" },
-                "&.Mui-disabled": { opacity: 0.4, color: "#fff" },
-              }}
-              size="small"
-            >
-              <ZoomInIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-
+          
           {/* Reset View */}
           {(zoom !== 1 || rotation !== 0) && (
             <Tooltip title="Reset View (0)">
@@ -268,8 +262,8 @@ const MediaViewerModal = ({
                 onClick={resetTransform}
                 sx={{
                   bgcolor: "rgba(255, 255, 255, 0.1)",
-                  color: "#00b7ff",
-                  "&:hover": { bgcolor: "rgba(0, 183, 255, 0.25)" },
+                  color: "#fff",
+                  "&:hover": { bgcolor: "rgba(255, 255, 255, 0.22)" },
                 }}
                 size="small"
               >
@@ -277,6 +271,44 @@ const MediaViewerModal = ({
               </IconButton>
             </Tooltip>
           )}
+
+          {/* Zoom Out */}
+          <Tooltip title="Zoom Out (-)">
+            <span>
+              <IconButton
+                onClick={handleZoomOut}
+                disabled={zoom <= 0.5}
+                sx={{
+                  bgcolor: "rgba(255, 255, 255, 0.1)",
+                  color: "#fff",
+                  "&:hover": { bgcolor: "rgba(255, 255, 255, 0.22)" },
+                  "&.Mui-disabled": { opacity: 0.4, color: "#fff" },
+                }}
+                size="small"
+              >
+                <ZoomOutIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+
+          {/* Zoom In */}
+          <Tooltip title="Zoom In (+)">
+            <span>
+              <IconButton
+                onClick={handleZoomIn}
+                disabled={zoom >= 3.5}
+                sx={{
+                  bgcolor: "rgba(255, 255, 255, 0.1)",
+                  color: "#fff",
+                  "&:hover": { bgcolor: "rgba(255, 255, 255, 0.22)" },
+                  "&.Mui-disabled": { opacity: 0.4, color: "#fff" },
+                }}
+                size="small"
+              >
+                <ZoomInIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
 
           {/* Rotate */}
           <Tooltip title="Rotate 90° (R)">
@@ -348,9 +380,9 @@ const MediaViewerModal = ({
             <IconButton
               onClick={onClose}
               sx={{
-                bgcolor: "rgba(239, 68, 68, 0.2)",
-                color: "#f87171",
-                "&:hover": { bgcolor: "rgba(239, 68, 68, 0.35)" },
+                  bgcolor: "rgba(255, 255, 255, 0.1)",
+                  color: "#fff",
+                  "&:hover": { bgcolor: "rgba(255, 255, 255, 0.22)" },
                 ml: 0.5,
               }}
               size="small"
@@ -361,16 +393,20 @@ const MediaViewerModal = ({
         </Box>
       </Box>
 
-      {/* ─── Main Image Viewer Area ─── */}
+      {/* ─── Main Image Viewer Area (Auto-Adapts to Display Width & Height) ─── */}
       <Box
         sx={{
           flex: 1,
           width: "100%",
+          minWidth: 0,
+          minHeight: 0,
+          boxSizing: "border-box",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           position: "relative",
-          px: { xs: 1, sm: 8 },
+          px: { xs: 1.5, sm: 7, md: 10 },
+          py: 1,
           overflow: "hidden",
           cursor: zoom > 1 ? "grab" : "default",
           "&:active": {
@@ -384,13 +420,13 @@ const MediaViewerModal = ({
             onClick={handlePrev}
             sx={{
               position: "absolute",
-              left: { xs: 8, sm: 24 },
+              left: { xs: 10, sm: 20, md: 28 },
               zIndex: 15,
               bgcolor: "rgba(20, 20, 25, 0.75)",
               color: "#fff",
-              p: { xs: 1, sm: 1.5 },
+              p: { xs: 0.8, sm: 1.4 },
               backdropFilter: "blur(12px)",
-              border: "1px solid rgba(255,255,255,0.15)",
+              border: "0px solid rgba(255,255,255,0.15)",
               "&:hover": {
                 bgcolor: "rgba(255, 255, 255, 0.25)",
                 transform: "scale(1.1)",
@@ -398,7 +434,7 @@ const MediaViewerModal = ({
               transition: "all 0.2s ease",
             }}
           >
-            <ChevronLeftIcon sx={{ fontSize: { xs: 28, sm: 36 } }} />
+            <ChevronLeftIcon sx={{ fontSize: { xs: 26, sm: 34 } }} />
           </IconButton>
         )}
 
@@ -409,7 +445,12 @@ const MediaViewerModal = ({
             src={currentImg}
             alt="expanded media"
             drag={zoom > 1}
-            dragConstraints={{ left: -300 * zoom, right: 300 * zoom, top: -200 * zoom, bottom: 200 * zoom }}
+            dragConstraints={{
+              left: -300 * zoom,
+              right: 300 * zoom,
+              top: -200 * zoom,
+              bottom: 200 * zoom,
+            }}
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{
               opacity: 1,
@@ -419,8 +460,10 @@ const MediaViewerModal = ({
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.22, ease: "easeOut" }}
             style={{
-              maxWidth: "92vw",
-              maxHeight: "72vh",
+              maxWidth: "100%",
+              maxHeight: "100%",
+              width: "auto",
+              height: "auto",
               objectFit: "contain",
               borderRadius: "12px",
               userSelect: "none",
@@ -435,13 +478,13 @@ const MediaViewerModal = ({
             onClick={handleNext}
             sx={{
               position: "absolute",
-              right: { xs: 8, sm: 24 },
+              right: { xs: 10, sm: 20, md: 28 },
               zIndex: 15,
               bgcolor: "rgba(20, 20, 25, 0.75)",
               color: "#fff",
-              p: { xs: 1, sm: 1.5 },
+              p: { xs: 0.8, sm: 1.4 },
               backdropFilter: "blur(12px)",
-              border: "1px solid rgba(255,255,255,0.15)",
+              border: "0px solid rgba(255,255,255,0.15)",
               "&:hover": {
                 bgcolor: "rgba(255, 255, 255, 0.25)",
                 transform: "scale(1.1)",
@@ -449,7 +492,7 @@ const MediaViewerModal = ({
               transition: "all 0.2s ease",
             }}
           >
-            <ChevronRightIcon sx={{ fontSize: { xs: 28, sm: 36 } }} />
+            <ChevronRightIcon sx={{ fontSize: { xs: 26, sm: 34 } }} />
           </IconButton>
         )}
 
@@ -461,15 +504,16 @@ const MediaViewerModal = ({
               bottom: { xs: 12, sm: 20 },
               left: "50%",
               transform: "translateX(-50%)",
-              maxWidth: { xs: "90%", sm: "640px" },
+              maxWidth: { xs: "90%", sm: "75%", md: "640px" },
               width: "fit-content",
+              boxSizing: "border-box",
               px: { xs: 2, sm: 2.8 },
               py: { xs: 0.9, sm: 1.2 },
-              borderRadius: "18px",
+              borderRadius: 8,
               bgcolor: "rgba(18, 18, 22, 0.82)",
               backdropFilter: "blur(20px)",
               WebkitBackdropFilter: "blur(20px)",
-              border: "1px solid rgba(255, 255, 255, 0.12)",
+              border: "0px solid rgba(255, 255, 255, 0.12)",
               boxShadow: "0 8px 32px rgba(0, 0, 0, 0.6)",
               textAlign: "center",
               zIndex: 16,
@@ -492,16 +536,19 @@ const MediaViewerModal = ({
         )}
       </Box>
 
-      {/* ─── Bottom Thumbnail Strip ─── */}
+      {/* ─── Bottom Thumbnail Strip (Auto-Adapts to Display Width) ─── */}
       {imagesList.length > 1 && (
         <Box
           sx={{
             width: "100%",
+            boxSizing: "border-box",
             display: "flex",
             justifyContent: "center",
+            px: { xs: 1.5, sm: 3 },
             pb: { xs: 2, sm: 3 },
             pt: 1,
             zIndex: 20,
+            flexShrink: 0,
           }}
         >
           <Box
@@ -512,12 +559,13 @@ const MediaViewerModal = ({
               gap: 1.2,
               px: 2,
               py: 1,
-              maxWidth: "92vw",
+              maxWidth: "100%",
+              boxSizing: "border-box",
               overflowX: "auto",
               bgcolor: "rgba(20, 20, 20, 0.8)",
               backdropFilter: "blur(24px)",
-              borderRadius: "20px",
-              border: "1px solid rgba(255, 255, 255, 0.1)",
+              borderRadius: 6,
+              border: "0px solid rgba(255, 255, 255, 0.1)",
               scrollbarWidth: "none",
               "&::-webkit-scrollbar": { display: "none" },
             }}
@@ -537,16 +585,14 @@ const MediaViewerModal = ({
                   sx={{
                     width: { xs: 46, sm: 54 },
                     height: { xs: 46, sm: 54 },
-                    borderRadius: "10px",
+                    borderRadius: 3,
                     overflow: "hidden",
                     cursor: "pointer",
                     flexShrink: 0,
                     border: isActive
-                      ? "2.5px solid #00b7ff"
-                      : "2px solid rgba(255, 255, 255, 0.15)",
-                    boxShadow: isActive
-                      ? "0 0 14px rgba(0, 183, 255, 0.6)"
-                      : "none",
+                      ? "2.5px solid #dbdbdb"
+                      : "0px solid rgba(255, 255, 255, 0.15)",
+                    boxShadow: "none",
                     opacity: isActive ? 1 : 0.55,
                     transition: "all 0.2s ease",
                     "&:hover": {
@@ -576,4 +622,3 @@ const MediaViewerModal = ({
 };
 
 export default React.memo(MediaViewerModal);
-

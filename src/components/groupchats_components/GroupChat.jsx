@@ -120,9 +120,12 @@ function GroupChat({
   const allGroupImages = React.useMemo(() => {
     const list = [];
     messages.forEach((m) => {
+      if (m.isViewOnce || m.type === "viewOnce") return;
       if (m.dataUri) list.push(m.dataUri);
       if (m.imageUrl) list.push(m.imageUrl);
+      if (m.mediaUrl && m.type === "image") list.push(m.mediaUrl);
       if (Array.isArray(m.images)) list.push(...m.images);
+      if (Array.isArray(m.imageUrls)) list.push(...m.imageUrls);
     });
     return Array.from(new Set(list.filter(Boolean)));
   }, [messages]);
@@ -135,8 +138,14 @@ function GroupChat({
       if (!text) return;
       if (m.dataUri) map[m.dataUri] = text;
       if (m.imageUrl) map[m.imageUrl] = text;
+      if (m.mediaUrl && m.type === "image") map[m.mediaUrl] = text;
       if (Array.isArray(m.images)) {
         m.images.forEach((img) => {
+          if (img) map[img] = text;
+        });
+      }
+      if (Array.isArray(m.imageUrls)) {
+        m.imageUrls.forEach((img) => {
           if (img) map[img] = text;
         });
       }
@@ -164,8 +173,24 @@ function GroupChat({
   const handleOpenImage = useCallback(
     (url, customList = null, options = {}) => {
       setViewingImageUrl(url);
-      setViewingImageCaption(options?.text || options?.caption || "");
-      setActiveMediaList(customList || allGroupImages);
+      setViewingImageCaption(options?.text || options?.caption || imageCaptionMap[url] || "");
+
+      if (options?.isViewOnce) {
+        setActiveMediaList([url]);
+      } else {
+        if (allGroupImages && allGroupImages.length > 0) {
+          if (url && !allGroupImages.includes(url)) {
+            setActiveMediaList([...allGroupImages, url]);
+          } else {
+            setActiveMediaList(allGroupImages);
+          }
+        } else if (Array.isArray(customList) && customList.length > 0) {
+          setActiveMediaList(customList);
+        } else {
+          setActiveMediaList(url ? [url] : []);
+        }
+      }
+
       setMediaViewerOpen(true);
 
       if (options?.isViewOnce && options?.msgId && groupName && currentUser?.uid) {
@@ -175,7 +200,7 @@ function GroupChat({
         }).catch(() => {});
       }
     },
-    [allGroupImages, groupName, currentUser?.uid]
+    [allGroupImages, groupName, currentUser?.uid, imageCaptionMap]
   );
 
   // Handlers

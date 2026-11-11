@@ -51,9 +51,45 @@ const GroupChatInput = ({
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
   const [mentionDrawerOpen, setMentionDrawerOpen] = useState(false);
   const [emojiAnchorEl, setEmojiAnchorEl] = useState(null);
+  const [quickEmojiOpen, setQuickEmojiOpen] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
   const [emojiIndex, setEmojiIndex] = useState(0);
   const inputRef = useRef(null);
+
+  // Auto-focus input on mount
+  React.useEffect(() => {
+    const t = setTimeout(() => {
+      inputRef.current?.focus();
+    }, 120);
+    return () => clearTimeout(t);
+  }, []);
+
+  // Auto-focus when replyTo or editingMsg changes
+  React.useEffect(() => {
+    if (replyTo || editingMsg) {
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
+    }
+  }, [replyTo, editingMsg]);
+
+  // Auto-focus when quickEmojiOpen changes
+  React.useEffect(() => {
+    if (quickEmojiOpen) {
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
+    }
+  }, [quickEmojiOpen]);
+
+  // Auto-focus when actionsMenuOpen changes
+  React.useEffect(() => {
+    if (actionsMenuOpen) {
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
+    }
+  }, [actionsMenuOpen]);
 
   // Handle clipboard paste for images
   const handlePaste = (e) => {
@@ -139,6 +175,9 @@ const GroupChatInput = ({
       return prev + `@${usernameOrName} `;
     });
     setMentionDrawerOpen(false);
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, 20);
   };
 
   const handleSelectCommand = (c) => {
@@ -167,22 +206,65 @@ const GroupChatInput = ({
     } else if (c.cmd === "/clear") {
       setInput("");
     }
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, 40);
   };
 
   const handleSendDirectEmoji = (emoji) => {
+    // If the input ends with ":something" that triggered the palette, clear that query
+    setInput((prev) => {
+      const match = prev.match(/(?:^|\s):([a-zA-Z0-9_+-]*)$/);
+      if (match) {
+        const idx = prev.lastIndexOf(":");
+        return prev.substring(0, idx).trim();
+      }
+      return prev;
+    });
+
     if (onSendMessage) {
       onSendMessage(emoji);
     }
-    setInput("");
+
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, 40);
   };
 
   const handleSelectEmoji = (emoji) => {
+    const inputEl = inputRef.current;
     setInput((prev) => {
       const match = prev.match(/(?:^|\s):([a-zA-Z0-9_+-]*)$/);
-      if (!match) return prev + emoji;
-      const idx = prev.lastIndexOf(":");
-      return prev.substring(0, idx) + emoji + " ";
+      if (match) {
+        const idx = prev.lastIndexOf(":");
+        const newText = prev.substring(0, idx) + emoji + " ";
+        if (onTyping) onTyping(newText);
+        return newText;
+      }
+
+      if (inputEl) {
+        const start = inputEl.selectionStart ?? prev.length;
+        const end = inputEl.selectionEnd ?? prev.length;
+        const before = prev.substring(0, start);
+        const after = prev.substring(end);
+        const newText = before + emoji + after;
+        if (onTyping) onTyping(newText);
+        setTimeout(() => {
+          inputEl.focus();
+          const nextPos = start + emoji.length;
+          inputEl.setSelectionRange(nextPos, nextPos);
+        }, 10);
+        return newText;
+      }
+
+      const newText = prev + emoji;
+      if (onTyping) onTyping(newText);
+      return newText;
     });
+
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, 20);
   };
 
   const handleSubmit = (e) => {
@@ -328,13 +410,21 @@ const GroupChatInput = ({
       }}
     >
 
-      {/* 0. Emoji Command Palette */}
+      {/* 0. Emoji Command Palette & Quick Emoji Section */}
       <EmojiCommandPalette
         input={input}
         onSelectEmoji={handleSelectEmoji}
         onSendDirectEmoji={handleSendDirectEmoji}
         isDark={isDark}
         selectedIndex={emojiIndex}
+        forceOpen={quickEmojiOpen}
+        onClose={() => {
+          setQuickEmojiOpen(false);
+          inputRef.current?.focus();
+        }}
+        onOpenFullPicker={(e) => {
+          setEmojiAnchorEl(e.currentTarget);
+        }}
       />
 
       {/* 1. Slash Command Palette */}
@@ -394,7 +484,15 @@ const GroupChatInput = ({
 
             <IconButton
               size="small"
-              onClick={editingMsg ? onCancelEdit : onCancelReply}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                if (editingMsg) {
+                  onCancelEdit();
+                } else {
+                  onCancelReply();
+                }
+                setTimeout(() => inputRef.current?.focus(), 30);
+              }}
               sx={{
                 color: isDark ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.6)",
                 p: 0.5,
@@ -553,18 +651,31 @@ const GroupChatInput = ({
           )}
 
           <Box sx={{ display: "flex", alignItems: "center", width: "100%" }}>
-            {/* Left Side: Emoji Button */}
+            {/* Left Side: Quick Emoji Button - toggles Quick Emoji section & keeps input active */}
             <Box sx={{ display: "flex", alignItems: "center", gap: 0 }}>
               <IconButton
                 size="small"
-                onClick={(e) => setEmojiAnchorEl(e.currentTarget)}
-                aria-label="Open emoji picker"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setQuickEmojiOpen((prev) => !prev);
+                  setTimeout(() => {
+                    inputRef.current?.focus();
+                  }, 20);
+                }}
+                aria-label="Toggle quick emoji section"
                 sx={{
                   width: 42,
                   height: 42,
                   borderRadius: 8,
-                  color: isDark ? "rgba(255, 255, 255, 0.75)" : "text.secondary",
-                  bgcolor: isDark ? "rgba(255, 255, 255, 0.035)" : "rgba(0, 0, 0, 0.035)",
+                  color: quickEmojiOpen
+                    ? (isDark ? "#fff" : "primary.main")
+                    : (isDark ? "rgba(255, 255, 255, 0.75)" : "text.secondary"),
+                  bgcolor: quickEmojiOpen
+                    ? (isDark ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.09)")
+                    : (isDark ? "rgba(255, 255, 255, 0.035)" : "rgba(0, 0, 0, 0.035)"),
                   boxShadow: isDark
                     ? "inset 0 1px 1px rgba(255, 255, 255, 0.08), inset 0 -1px 2px rgba(0,0,0,0.3)"
                     : "inset 0 1px 1px rgba(255, 255, 255, 0.6), inset 0 -1px 2px rgba(0,0,0,0.08)",
@@ -647,12 +758,18 @@ const GroupChatInput = ({
 
                   <IconButton
                     size="small"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                    }}
                     onClick={() => {
                       setActionsMenuOpen((prev) => {
                         const nextState = !prev;
                         if (nextState && mentionDrawerOpen) setMentionDrawerOpen(false);
                         return nextState;
                       });
+                      setTimeout(() => {
+                        inputRef.current?.focus();
+                      }, 30);
                     }}
                     aria-label="Open structured actions"
                     sx={{
@@ -773,9 +890,9 @@ const GroupChatInput = ({
         <EmojiPicker
           theme={isDark ? "dark" : "light"}
           onEmojiClick={(data) => {
-            setInput((prev) => prev + data.emoji);
+            handleSelectEmoji(data.emoji);
             setEmojiAnchorEl(null);
-            inputRef.current?.focus();
+            setTimeout(() => inputRef.current?.focus(), 20);
           }}
         />
       </Popover>

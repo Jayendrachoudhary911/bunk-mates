@@ -212,7 +212,7 @@ function AQIDetailContent({ aqiValue, label, color, aqiData, isDark, textPrimary
   );
 }
 
-function AQIDetailsDrawer({ aqiValue, label, color, aqiData, open, onClose }) {
+function AQIDetailsDrawer({ aqiValue, label, color, aqiData, open, onClose, isDesktop }) {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const textPrimary = theme.palette.text.primary;
@@ -220,7 +220,7 @@ function AQIDetailsDrawer({ aqiValue, label, color, aqiData, open, onClose }) {
 
   return (
     <SwipeableDrawer
-      anchor="bottom"
+      anchor={isDesktop ? "right" : "bottom"}
       open={open}
       onClose={onClose}
       onOpen={() => {}}
@@ -228,16 +228,20 @@ function AQIDetailsDrawer({ aqiValue, label, color, aqiData, open, onClose }) {
       PaperProps={{
         sx: {
           ...drawerPaperSx(isDark ? "dark" : "light"),
-          m: { xs: 0, md: "auto" },
-          maxHeight: "85vh",
-          background: `linear-gradient(145deg, ${color}20 0%, ${isDark ? "#121212" : "#ffffff"} 70%)`,
+          m: 0,
+          width: isDesktop ? { sm: 460, md: 500 } : "100%",
+          maxWidth: "100vw",
+          height: isDesktop ? "100%" : "auto",
+          maxHeight: isDesktop ? "100vh" : "85vh",
+          background: `linear-gradient(145deg, ${color}16 0%, ${isDark ? "#121212" : "#ffffff"} 70%)`,
+          borderRadius: isDesktop ? "24px 0 0 24px" : "24px 24px 0 0",
         },
       }}
     >
-      <Box sx={{ p: { xs: 2.5, sm: 3 }, pb: 6, color: textPrimary, width: "100%", maxWidth: 600, mx: "auto" }}>
-        <DrawerHandle mode={isDark ? "dark" : "light"} />
+      <Box sx={{ p: { xs: 2.5, sm: 3 }, pb: 6, color: textPrimary, width: "100%", maxWidth: 600, mx: "auto", overflowY: "auto", height: isDesktop ? "100%" : "auto" }}>
+        {!isDesktop && <DrawerHandle mode={isDark ? "dark" : "light"} />}
 
-        <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2.5}>
+        <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2.5} mt={isDesktop ? 1.5 : 0}>
           <Typography variant="h6" fontWeight={900} sx={{ color: textPrimary }}>
             Air Quality Index
           </Typography>
@@ -264,20 +268,14 @@ export default function AQIWidget({ aqiData, mode }) {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
   const [open, setOpen] = useState(false);
-  const [expandedDesktop, setExpandedDesktop] = useState(false);
 
   const aqiValue = aqiData?.maxAqi ?? 42; // default healthy baseline if loading
   const { label, color } = getAQIDetails(aqiValue);
   const isDark = (mode || theme.palette.mode) === "dark";
-  const textPrimary = theme.palette.text.primary;
   const textMuted = isDark ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.55)";
 
   const handleWidgetClick = () => {
-    if (isDesktop) {
-      setExpandedDesktop((prev) => !prev);
-    } else {
-      setOpen(true);
-    }
+    setOpen(true);
   };
 
   return (
@@ -289,7 +287,7 @@ export default function AQIWidget({ aqiData, mode }) {
           borderRadius: designTokens.radii.card,
           transition: "all 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
           position: "relative",
-          zIndex: expandedDesktop ? 10 : 2,
+          zIndex: 2,
         }}
       >
         {/* COMPACT TRIGGER */}
@@ -304,108 +302,42 @@ export default function AQIWidget({ aqiData, mode }) {
             ...cardHover,
             minHeight: 56,
             minWidth: 120,
-            maxWidth: expandedDesktop && isDesktop ? "100%" : 160,
-            background: 'transaprent',
+            maxWidth: 160,
+            background: 'transparent',
             border: `0px solid ${isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)"}`,
             backdropFilter: "blur(14px)",
             WebkitBackdropFilter: "blur(14px)",
             boxShadow: "none",
             display: "flex",
-            alignItems: "right",
-            alignContent: 'right',
+            alignItems: "center",
             justifyContent: "space-between",
             gap: 1,
           }}
         >
           <Box sx={{ textAlign: "right", lineHeight: 1.2, pr: 0 }}>
-              <Typography variant="h5" sx={{ fontWeight: 900, color }}>
-                {aqiValue}
-              <Typography variant="caption" sx={{ color: textMuted, fontWeight: 300 }}>
+            <Typography variant="h5" sx={{ fontWeight: 900, color }}>
+              {aqiValue}
+              <Typography variant="caption" sx={{ color: textMuted, fontWeight: 300, ml: 0.5 }}>
                 AQI
               </Typography>
-              </Typography>
+            </Typography>
             <Typography variant="caption" sx={{ color: textMuted, fontWeight: 600 }}>
               {label}
             </Typography>
           </Box>
-
-          <Box sx={{ display: "flex", alignItems: "center" }}>
-            {isDesktop ? (
-              <IconButton
-                size="small"
-                sx={{
-                  p: 0.5,
-                  transform: expandedDesktop ? "rotate(180deg)" : "rotate(0deg)",
-                  transition: "transform 0.3s ease",
-                  color: textMuted,
-                }}
-              >
-                <ExpandMoreIcon fontSize="small" />
-              </IconButton>
-            ) : (
-              <InfoOutlined sx={{ fontSize: 16, color: textMuted, opacity: 0 }} />
-            )}
-          </Box>
         </Box>
-
-        {/* DESKTOP EXPANDED DETAILS CARD */}
-        {isDesktop && (
-          <Collapse in={expandedDesktop} timeout="auto" unmountOnExit>
-            <Box
-              sx={{
-                mt: 1.5,
-                p: 2.5,
-                borderRadius: designTokens.radii.card,
-                background: `linear-gradient(145deg, ${color}15 0%, ${isDark ? "rgba(20,20,20,0.85)" : "rgba(255,255,255,0.9)"} 80%)`,
-                border: `1px solid ${isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.08)"}`,
-                backdropFilter: "blur(24px)",
-                WebkitBackdropFilter: "blur(24px)",
-                boxShadow: isDark
-                  ? "0 20px 40px rgba(0,0,0,0.6), inset 0 1px 2px rgba(255,255,255,0.15)"
-                  : "0 20px 40px rgba(0,0,0,0.1), inset 0 1px 2px rgba(255,255,255,0.9)",
-              }}
-            >
-              <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
-                <Typography variant="subtitle1" fontWeight={900} sx={{ color: textPrimary }}>
-                  Air Quality Details
-                </Typography>
-                <IconButton
-                  size="small"
-                  onClick={() => setExpandedDesktop(false)}
-                  sx={{
-                    bgcolor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.05)",
-                    "&:hover": { bgcolor: isDark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.1)" },
-                  }}
-                >
-                  <CloseIcon fontSize="small" />
-                </IconButton>
-              </Stack>
-
-              <AQIDetailContent
-                aqiValue={aqiValue}
-                label={label}
-                color={color}
-                aqiData={aqiData}
-                isDark={isDark}
-                textPrimary={textPrimary}
-                textMuted={textMuted}
-              />
-            </Box>
-          </Collapse>
-        )}
       </Box>
 
-      {/* MOBILE SWIPEABLE DRAWER */}
-      {!isDesktop && (
-        <AQIDetailsDrawer
-          aqiValue={aqiValue}
-          label={label}
-          color={color}
-          aqiData={aqiData}
-          open={open}
-          onClose={() => setOpen(false)}
-        />
-      )}
+      {/* AQI DETAILS DRAWER (Slide-in Drawer on Desktop & Mobile) */}
+      <AQIDetailsDrawer
+        aqiValue={aqiValue}
+        label={label}
+        color={color}
+        aqiData={aqiData}
+        open={open}
+        onClose={() => setOpen(false)}
+        isDesktop={isDesktop}
+      />
     </>
   );
 }

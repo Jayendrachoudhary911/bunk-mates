@@ -1,3 +1,4 @@
+import { notifyTripMemberAdded } from "../services/notificationService";
 import React, { useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import {
@@ -208,6 +209,7 @@ export default function JoinTrip() {
       await updateDoc(doc(db, "trips", trip.id), {
         members: arrayUnion(activeUser.uid),
       });
+      notifyTripMemberAdded({ id: trip.id, ...trip }, activeUser.uid, activeUser).catch(() => {});
 
       // Add user UID to trips group chat members
       const groupChatRef = doc(db, "groupChats", trip.id);

@@ -152,7 +152,7 @@ export function WeatherDataGrid({ weather, isDark, textMuted }) {
   );
 }
 
-function WeatherDetailsDrawer({ weather, open, onClose }) {
+function WeatherDetailsDrawer({ weather, open, onClose, isDesktop }) {
   const theme = useTheme();
   if (!weather) return null;
 
@@ -164,7 +164,7 @@ function WeatherDetailsDrawer({ weather, open, onClose }) {
 
   return (
     <SwipeableDrawer
-      anchor="bottom"
+      anchor={isDesktop ? "right" : "bottom"}
       open={open}
       onClose={onClose}
       onOpen={() => {}}
@@ -172,18 +172,22 @@ function WeatherDetailsDrawer({ weather, open, onClose }) {
       PaperProps={{
         sx: {
           ...drawerPaperSx(isDark ? "dark" : "light"),
-          m: { xs: 0, md: "auto" },
-          maxHeight: "85vh",
+          m: 0,
+          width: isDesktop ? { sm: 460, md: 500 } : "100%",
+          maxWidth: "100vw",
+          height: isDesktop ? "100%" : "auto",
+          maxHeight: isDesktop ? "100vh" : "85vh",
           background: bgGradient,
           transition: "background 800ms ease",
+          borderRadius: isDesktop ? "24px 0 0 24px" : "24px 24px 0 0",
         },
       }}
     >
-      <Box sx={{ p: { xs: 2.5, sm: 3 }, pb: 6, color: textPrimary, width: "100%", maxWidth: 640, mx: "auto" }}>
-        <DrawerHandle mode={isDark ? "dark" : "light"} />
+      <Box sx={{ p: { xs: 2.5, sm: 3 }, pb: 6, color: textPrimary, width: "100%", maxWidth: 640, mx: "auto", overflowY: "auto", height: isDesktop ? "100%" : "auto" }}>
+        {!isDesktop && <DrawerHandle mode={isDark ? "dark" : "light"} />}
 
         {/* Header */}
-        <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
+        <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3} mt={isDesktop ? 1.5 : 0}>
           <Box>
             <Typography variant="h5" fontWeight={900}>
               {weather.city || "Current Location"}, {weather.country || ""}
@@ -226,21 +230,12 @@ export default function WeatherWidget({
   const muiTheme = useTheme();
   const theme = themeProp || muiTheme;
   const [weatherOpen, setWeatherOpen] = useState(false);
-  const [expandedDesktop, setExpandedDesktop] = useState(false);
   const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
   const isDark = (mode || theme.palette.mode) === "dark";
 
   const handleWidgetClick = () => {
-    if (isDesktop) {
-      setExpandedDesktop((prev) => !prev);
-    } else {
-      setWeatherOpen(true);
-    }
+    setWeatherOpen(true);
   };
-
-  const currentCondition = weather?.main || "Default";
-  const bgGradient = (weatherBackgrounds[currentCondition] || weatherBackgrounds.Default)[isDark ? "dark" : "light"];
-  const textMuted = isDark ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.55)";
 
   return (
     <>
@@ -251,7 +246,7 @@ export default function WeatherWidget({
           borderRadius: designTokens.radii.card,
           transition: "all 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
           position: "relative",
-          zIndex: expandedDesktop ? 10 : 2,
+          zIndex: 2,
         }}
       >
         {/* COMPACT PILL / TRIGGER */}
@@ -264,7 +259,7 @@ export default function WeatherWidget({
             py: 1.2,
             borderRadius: designTokens.radii.card,
             minHeight: 56,
-            maxWidth: expandedDesktop && isDesktop ? "100%" : 220,
+            maxWidth: 220,
             cursor: "pointer",
             ...cardHover,
             background: 'transparent',
@@ -296,21 +291,6 @@ export default function WeatherWidget({
                   {weather.desc}
                 </Typography>
               </Box>
-
-              {isDesktop && (
-                <IconButton
-                  size="small"
-                  sx={{
-                    p: 0.5,
-                    transform: expandedDesktop ? "rotate(180deg)" : "rotate(0deg)",
-                    transition: "transform 0.3s ease",
-                    color: textColor,
-                    opacity: 0.7,
-                  }}
-                >
-                  <ExpandMoreIcon fontSize="small" />
-                </IconButton>
-              )}
             </>
           ) : (
             <Typography variant="body2" sx={{ color: textColor + "ac", fontWeight: 600 }}>
@@ -318,59 +298,15 @@ export default function WeatherWidget({
             </Typography>
           )}
         </Box>
-
-        {/* DESKTOP EXPANDED DETAILS CARD */}
-        {isDesktop && weather && (
-          <Collapse in={expandedDesktop} timeout="auto" unmountOnExit>
-            <Box
-              sx={{
-                mt: 1.5,
-                p: 2.5,
-                borderRadius: designTokens.radii.card,
-                background: bgGradient,
-                border: `1px solid ${isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.08)"}`,
-                backdropFilter: "blur(24px)",
-                WebkitBackdropFilter: "blur(24px)",
-                boxShadow: isDark
-                  ? "0 20px 40px rgba(0,0,0,0.6), inset 0 1px 2px rgba(255,255,255,0.15)"
-                  : "0 20px 40px rgba(0,0,0,0.1), inset 0 1px 2px rgba(255,255,255,0.9)",
-              }}
-            >
-              <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
-                <Box>
-                  <Typography variant="subtitle1" fontWeight={900} sx={{ color: theme.palette.text.primary }}>
-                    {weather.city || "Current Location"}, {weather.country || ""}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: textMuted }}>
-                    Station ID: {weather.id || "Live"} • Detailed Forecast
-                  </Typography>
-                </Box>
-                <IconButton
-                  size="small"
-                  onClick={() => setExpandedDesktop(false)}
-                  sx={{
-                    bgcolor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.05)",
-                    "&:hover": { bgcolor: isDark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.1)" },
-                  }}
-                >
-                  <CloseIcon fontSize="small" />
-                </IconButton>
-              </Stack>
-
-              <WeatherDataGrid weather={weather} isDark={isDark} textMuted={textMuted} />
-            </Box>
-          </Collapse>
-        )}
       </Box>
 
-      {/* MOBILE SWIPEABLE DRAWER */}
-      {!isDesktop && (
-        <WeatherDetailsDrawer
-          weather={weather}
-          open={weatherOpen}
-          onClose={() => setWeatherOpen(false)}
-        />
-      )}
+      {/* WEATHER DETAILS DRAWER (Slide-in Drawer on Desktop & Mobile) */}
+      <WeatherDetailsDrawer
+        weather={weather}
+        open={weatherOpen}
+        onClose={() => setWeatherOpen(false)}
+        isDesktop={isDesktop}
+      />
     </>
   );
 }

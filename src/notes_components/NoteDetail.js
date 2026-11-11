@@ -22,6 +22,7 @@ import {
   Select,
   MenuItem,
   Divider,
+  useMediaQuery,
 } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
@@ -35,6 +36,8 @@ import AddIcon from "@mui/icons-material/Add";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import SendIcon from "@mui/icons-material/Send";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import NotesDesktopSidebar from "./NotesDesktopSidebar";
 import { db, auth } from "../firebase";
 import {
   doc,
@@ -183,8 +186,7 @@ const createMdComponents = (mode, dynamicFont) => ({
         p: 2,
         borderRadius: 2.5,
         overflow: "auto",
-        border: "1px solid",
-        borderColor: mode === "dark" ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)",
+        border: "none",
         mb: 2,
         whiteSpace: "pre-wrap",
         wordBreak: "break-word",
@@ -434,6 +436,23 @@ const NoteDetail = () => {
   const collaboratorCacheRef = useRef({});
   const { mode, accent } = useThemeToggle();
   const theme = useMemo(() => getTheme(mode, accent), [mode, accent]);
+  const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
+
+  const wordCount = useMemo(() => {
+    if (!note?.content) return 0;
+    return note.content.trim().split(/\s+/).filter(Boolean).length;
+  }, [note?.content]);
+  const readingTime = Math.max(1, Math.ceil(wordCount / 200));
+
+  const formattedDate = useMemo(() => {
+    if (!note?.createdAt) return "";
+    try {
+      const d = note.createdAt?.toDate ? note.createdAt.toDate() : new Date(note.createdAt);
+      return d.toLocaleDateString(undefined, { dateStyle: "medium" }) + " • " + d.toLocaleTimeString(undefined, { timeStyle: "short", hour12: true });
+    } catch (e) {
+      return "";
+    }
+  }, [note?.createdAt]);
 
   // Strict Dev Beta check: Matches "Dev Beta", "dev_beta", "dev beta", or "dev"
   const isDevBeta = useMemo(() => {
@@ -852,172 +871,524 @@ const NoteDetail = () => {
       <BetaAccessGuard>
         <Box
           sx={{
-            p: 3,
-            px: 4,
+            p: { xs: 3, md: 3, lg: 4 },
+            px: { xs: 2, md: 4, lg: 5 },
             backgroundColor: theme.palette.background.default,
             color: theme.palette.text.primary,
             minHeight: "100vh",
-            maxWidth: 700,
+            maxWidth: isDesktop ? 1680 : 700,
             mx: "auto",
-            pt: 13,
-            pb: 12,
+            pt: { xs: 13, md: 3 },
+            pb: { xs: 12, md: 6 },
             boxSizing: "border-box",
             position: "relative",
           }}
         >
-          {/* Header Gradients Blur Element Layer Covers */}
-          <Box
-            sx={{
-              position: "fixed",
-              top: 0,
-              left: 0,
-              right: 0,
-              height: 120,
-              zIndex: 1100,
-              pointerEvents: "none",
-              background:
-                mode === "dark"
-                  ? `linear-gradient(to bottom, rgba(12,12,12,1) 0%, rgba(12,12,12,0.85) 25%, rgba(12,12,12,0.55) 60%, rgba(12,12,12,0.15) 85%, transparent 100%)`
-                  : `linear-gradient(to bottom, rgba(255,255,255,1) 0%, rgba(255,255,255,0.88) 25%, rgba(255,255,255,0.58) 60%, rgba(255,255,255,0.18) 85%, transparent 100%)`,
-            }}
-          />
-          <Box
-            sx={{
-              position: "fixed",
-              top: 51,
-              left: 11,
-              right: 11,
-              zIndex: 1200,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              px: 1,
-            }}
-          >
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <IconButton
-                onClick={() => navigate(-1)}
-                sx={{
-                  borderRadius: 8,
-                  p: 1.5,
-                  backdropFilter: "blur(10px)",
-                  boxShadow:
-                    theme.palette.mode === "dark"
-                      ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)`
-                      : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0, 0, 0, 0.1)`,
-                  color: mode === "dark" ? "#fff" : "#000",
-                  background: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
-                  "&:hover": { background: mode === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)" },
-                }}
-              >
-                <ArrowBackIcon />
-              </IconButton>
-            </Box>
-          </Box>
-
-          <Typography
-            variant="h4"
-            fontWeight="600"
-            sx={{ color: theme.palette.text.primary, mb: 1, mt: 2, fontFamily: dynamicFontFamily }}
-          >
-            {note.title || "Untitled Note"}
-          </Typography>
-
-          {/* Collaborator Avatars */}
-          {note.sharedWith && note.sharedWith.length > 0 && (
-            <Box sx={{ mb: 1, mt: 2 }}>
-              <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-                {note.sharedWith.map((uid) => {
-                  const u = sharedUsersInfo[uid];
-                  return (
-                    <Box
-                      key={uid}
-                      sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 1,
-                        pl: 0.5,
-                        pr: 1.5,
-                        py: 0.5,
-                        background: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(255,255,255,0.08)",
-                        backdropFilter: "blur(10px)",
-                        boxShadow:
-                          theme.palette.mode === "dark"
-                            ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)`
-                            : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0, 0, 0, 0.1)`,
-                        borderRadius: 8,
-                      }}
-                    >
-                      <Avatar
-                        src={u?.photoURL || ""}
-                        alt={u?.username || "User"}
-                        sx={{ width: 22, height: 22, fontSize: 11, bgcolor: theme.palette.primary.main, color: "#fff" }}
-                      >
-                        {u?.username ? u.username[0].toUpperCase() : "U"}
-                      </Avatar>
-                      <Typography
-                        variant="caption"
-                        sx={{ color: mode === "dark" ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.7)", fontWeight: 500 }}
-                      >
-                        {u?.username || uid.slice(0, 6) + "..."}
-                      </Typography>
-                    </Box>
-                  );
-                })}
-              </Stack>
-            </Box>
+          {/* Header Gradients Blur for mobile only */}
+          {!isDesktop && (
+            <Box
+              sx={{
+                position: "fixed",
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 120,
+                zIndex: 1100,
+                pointerEvents: "none",
+                background:
+                  mode === "dark"
+                    ? `linear-gradient(to bottom, rgba(12,12,12,1) 0%, rgba(12,12,12,0.85) 25%, rgba(12,12,12,0.55) 60%, rgba(12,12,12,0.15) 85%, transparent 100%)`
+                    : `linear-gradient(to bottom, rgba(255,255,255,1) 0%, rgba(255,255,255,0.88) 25%, rgba(255,255,255,0.58) 60%, rgba(255,255,255,0.18) 85%, transparent 100%)`,
+              }}
+            />
           )}
 
-          {/* Label Chips */}
-          {note.labels && note.labels.length > 0 && (
-            <Box sx={{ width: "100%", mb: 3, ml: 0.2 }}>
-              <Stack direction="row" display="flex" alignItems="center" spacing={1} useFlexGap flexWrap="wrap">
-                {note.labels.map((label) => (
-                  <Chip
-                    key={label}
-                    icon={<LabelIcon style={{ color: "inherit", fontSize: "0.9rem" }} />}
-                    label={label}
-                    size="small"
+          {isDesktop ? (
+            /* ══════════════════════════════════════════════════════════════
+               DESKTOP 2-COLUMN VIEW NOTE LAYOUT
+               Left: Notes List Sidebar
+               Right: Desktop Note Detail View Canvas
+               ══════════════════════════════════════════════════════════════ */
+            <Box
+              sx={{
+                display: "flex",
+                flexDirection: "row",
+                gap: { md: 3.5, lg: 4.5 },
+                width: "100%",
+                alignItems: "flex-start",
+              }}
+            >
+              {/* Left Column: Notes List Sidebar */}
+              <NotesDesktopSidebar
+                activeNoteId={id}
+                activeMode="view"
+                preloadedLabels={labels}
+                onSelectNote={(n) => navigate(`/notes/${n.id}`)}
+                onCreateNewNote={() => navigate("/notes/new/workspace")}
+              />
+
+              {/* Right Column: Desktop Note View Canvas */}
+              <Box
+                sx={{
+                  flex: 1,
+                  minWidth: 0,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 2,
+                }}
+              >
+                {/* Desktop Top Action Header */}
+                <Box
+                  sx={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    p: 1.5,
+                    px: 2,
+                    borderRadius: 5,
+                    background: mode === "dark"
+                      ? "rgba(255, 255, 255, 0.025)"
+                      : "rgba(0, 0, 0, 0.015)",
+                    backdropFilter: "blur(16px)",
+                    boxShadow: mode === "dark"
+                      ? "0 8px 30px rgba(0, 0, 0, 0.25)"
+                      : "0 8px 30px rgba(0, 0, 0, 0.03)",
+                    border: "none",
+                  }}
+                >
+                  {/* Left: Back button & Metadata */}
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                    <Tooltip title="Back to Notes">
+                      <IconButton
+                        size="small"
+                        onClick={() => navigate(-1)}
+                        sx={{
+                          p: 1,
+                          borderRadius: 3.5,
+                          background: mode === "dark"
+                            ? "rgba(255, 255, 255, 0.06)"
+                            : "rgba(0, 0, 0, 0.04)",
+                          color: mode === "dark" ? "#ffffff" : "#0f172a",
+                          "&:hover": {
+                            background: mode === "dark"
+                              ? "rgba(255, 255, 255, 0.12)"
+                              : "rgba(0, 0, 0, 0.08)",
+                          },
+                        }}
+                      >
+                        <ArrowBackIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+
+                    {formattedDate && (
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 600,
+                          fontSize: "0.78rem",
+                          color: mode === "dark" ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.6)",
+                        }}
+                      >
+                        {formattedDate}
+                      </Typography>
+                    )}
+
+                    <Box
+                      sx={{
+                        display: { xs: "none", lg: "flex" },
+                        alignItems: "center",
+                        gap: 1,
+                        px: 1.2,
+                        py: 0.3,
+                        borderRadius: 3,
+                        background: mode === "dark"
+                          ? "rgba(255, 255, 255, 0.04)"
+                          : "rgba(0, 0, 0, 0.03)",
+                      }}
+                    >
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 600,
+                          fontSize: "0.75rem",
+                          color: mode === "dark" ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.55)",
+                        }}
+                      >
+                        {wordCount} words • {readingTime} min read
+                      </Typography>
+                    </Box>
+                  </Box>
+
+                  {/* Right: Actions (Edit, Pin, Share, Info, Delete, AI) */}
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <Button
+                      variant="contained"
+                      startIcon={<EditIcon sx={{ fontSize: 17 }} />}
+                      onClick={() => navigate(`/notes/${note.id}/workspace`)}
+                      size="small"
+                      sx={{
+                        borderRadius: 4.5,
+                        px: 2.2,
+                        py: 0.7,
+                        textTransform: "none",
+                        fontWeight: 700,
+                        fontSize: "0.82rem",
+                        bgcolor: mode === "dark" ? "#ffffff" : "#0f172a",
+                        color: mode === "dark" ? "#000000" : "#ffffff",
+                        boxShadow: "0 4px 14px rgba(0, 0, 0, 0.15)",
+                        "&:hover": {
+                          bgcolor: mode === "dark" ? "#e2e8f0" : "#1e293b",
+                        },
+                      }}
+                    >
+                      Edit Note
+                    </Button>
+
+                    <Tooltip title={note.pinned ? "Unpin Note" : "Pin Note"}>
+                      <IconButton
+                        size="small"
+                        onClick={() => handlePinNote(note)}
+                        sx={{
+                          borderRadius: 3.5,
+                          p: 0.8,
+                          background: note.pinned
+                            ? mode === "dark" ? "rgba(255,255,255,0.18)" : "rgba(0,0,0,0.1)"
+                            : mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                          color: mode === "dark" ? "#ffffff" : "#0f172a",
+                          "&:hover": {
+                            background: mode === "dark" ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)",
+                          },
+                        }}
+                      >
+                        <PushPinIcon fontSize="small" sx={{ transform: "rotate(45deg)" }} />
+                      </IconButton>
+                    </Tooltip>
+
+                    <Tooltip title="Share Note">
+                      <IconButton
+                        size="small"
+                        onClick={() => {
+                          setCollaboratorsDrawerOpen(true);
+                          fetchCurrentUsersFriends();
+                        }}
+                        sx={{
+                          borderRadius: 3.5,
+                          p: 0.8,
+                          background: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                          color: mode === "dark" ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.7)",
+                          "&:hover": {
+                            background: mode === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
+                          },
+                        }}
+                      >
+                        <ShareIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+
+                    <Tooltip title="Note Info">
+                      <IconButton
+                        size="small"
+                        onClick={() => setDetailsDrawerOpen(true)}
+                        sx={{
+                          borderRadius: 3.5,
+                          p: 0.8,
+                          background: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                          color: mode === "dark" ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.7)",
+                          "&:hover": {
+                            background: mode === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
+                          },
+                        }}
+                      >
+                        <InfoOutlinedIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+
+                    {isDevBeta && (
+                      <Tooltip title="AI Note Assistant">
+                        <IconButton
+                          size="small"
+                          onClick={() => setAiDrawerOpen(true)}
+                          sx={{
+                            borderRadius: 3.5,
+                            p: 0.8,
+                            background: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                            color: theme.palette.primary.main,
+                            "&:hover": {
+                              background: mode === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
+                            },
+                          }}
+                        >
+                          <AutoAwesomeIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+
+                    <Tooltip title="Delete Note">
+                      <IconButton
+                        size="small"
+                        onClick={() => setDeleteDialogOpen(true)}
+                        sx={{
+                          borderRadius: 3.5,
+                          p: 0.8,
+                          background: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                          color: theme.palette.error.main,
+                          "&:hover": {
+                            background: "rgba(239, 68, 68, 0.15)",
+                          },
+                        }}
+                      >
+                        <DeleteOutlineIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  </Box>
+                </Box>
+
+                {/* Main Note Card */}
+                <Box
+                  sx={{
+                    borderRadius: 6,
+                    p: { md: 3.5, lg: 4.5 },
+                    background: mode === "dark"
+                      ? "linear-gradient(135deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0.015) 100%)"
+                      : "linear-gradient(135deg, rgba(0, 0, 0, 0.02) 0%, rgba(0, 0, 0, 0.008) 100%)",
+                    backdropFilter: "blur(24px)",
+                    WebkitBackdropFilter: "blur(24px)",
+                    boxShadow: mode === "dark"
+                      ? "0 16px 45px -15px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.08)"
+                      : "0 16px 45px -15px rgba(0, 0, 0, 0.06), inset 0 1px 1px rgba(255, 255, 255, 0.9)",
+                    border: "none",
+                    minHeight: "75vh",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 2,
+                  }}
+                >
+                  <Typography
+                    variant="h3"
+                    fontWeight="800"
                     sx={{
-                      fontSize: "0.75rem",
-                      fontWeight: 500,
-                      px: 0.5,
-                      color: mode === "dark" ? "rgba(255, 255, 255, 0.75)" : "rgba(0, 0, 0, 0.7)",
-                      background: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(255,255,255,0.8)",
+                      color: mode === "dark" ? "#ffffff" : "#0f172a",
+                      fontSize: { md: "2rem", lg: "2.4rem" },
+                      letterSpacing: -0.5,
+                      fontFamily: dynamicFontFamily,
+                    }}
+                  >
+                    {note.title || "Untitled Note"}
+                  </Typography>
+
+                  {/* Collaborator Avatars */}
+                  {note.sharedWith && note.sharedWith.length > 0 && (
+                    <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", alignItems: "center" }}>
+                      {note.sharedWith.map((uid) => {
+                        const u = sharedUsersInfo[uid];
+                        return (
+                          <Box
+                            key={uid}
+                            sx={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 1,
+                              pl: 0.5,
+                              pr: 1.5,
+                              py: 0.5,
+                              background: mode === "dark" ? "rgba(255, 255, 255, 0.06)" : "rgba(0, 0, 0, 0.04)",
+                              backdropFilter: "blur(10px)",
+                              borderRadius: 4,
+                            }}
+                          >
+                            <Avatar
+                              src={u?.photoURL || ""}
+                              alt={u?.username || "User"}
+                              sx={{ width: 22, height: 22, fontSize: 11, bgcolor: theme.palette.primary.main, color: "#fff" }}
+                            >
+                              {u?.username ? u.username[0].toUpperCase() : "U"}
+                            </Avatar>
+                            <Typography
+                              variant="caption"
+                              sx={{ color: mode === "dark" ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.7)", fontWeight: 600 }}
+                            >
+                              {u?.username || uid.slice(0, 6) + "..."}
+                            </Typography>
+                          </Box>
+                        );
+                      })}
+                    </Box>
+                  )}
+
+                  {/* Label Chips */}
+                  {note.labels && note.labels.length > 0 && (
+                    <Box sx={{ display: "flex", gap: 0.8, flexWrap: "wrap", alignItems: "center" }}>
+                      {note.labels.map((label) => (
+                        <Chip
+                          key={label}
+                          icon={<LabelIcon style={{ color: "inherit", fontSize: "0.85rem" }} />}
+                          label={label}
+                          size="small"
+                          sx={{
+                            fontSize: "0.76rem",
+                            fontWeight: 600,
+                            borderRadius: 3,
+                            background: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.05)",
+                            color: mode === "dark" ? "rgba(255, 255, 255, 0.75)" : "rgba(0, 0, 0, 0.7)",
+                            border: "none",
+                          }}
+                        />
+                      ))}
+                    </Box>
+                  )}
+
+                  <Box sx={{ mt: 1, lineHeight: 1.7, flex: 1 }}>
+                    <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
+                      {note.content || "*No content saved on this note*"}
+                    </ReactMarkdown>
+                  </Box>
+                </Box>
+              </Box>
+            </Box>
+          ) : (
+            /* ══════════════════════════════════════════════════════════════
+               MOBILE SINGLE-COLUMN VIEW NOTE
+               ══════════════════════════════════════════════════════════════ */
+            <>
+              <Box
+                sx={{
+                  position: "fixed",
+                  top: 51,
+                  left: 11,
+                  right: 11,
+                  zIndex: 1200,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  px: 1,
+                }}
+              >
+                <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                  <IconButton
+                    onClick={() => navigate(-1)}
+                    sx={{
+                      borderRadius: 8,
+                      p: 1.5,
                       backdropFilter: "blur(10px)",
                       boxShadow:
                         theme.palette.mode === "dark"
                           ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)`
                           : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0, 0, 0, 0.1)`,
-                      borderRadius: 8,
+                      color: mode === "dark" ? "#fff" : "#000",
+                      background: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                      "&:hover": { background: mode === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)" },
                     }}
-                  />
-                ))}
-              </Stack>
-            </Box>
+                  >
+                    <ArrowBackIcon />
+                  </IconButton>
+                </Box>
+              </Box>
+
+              <Typography
+                variant="h4"
+                fontWeight="600"
+                sx={{ color: theme.palette.text.primary, mb: 1, mt: 2, fontFamily: dynamicFontFamily }}
+              >
+                {note.title || "Untitled Note"}
+              </Typography>
+
+              {/* Collaborator Avatars */}
+              {note.sharedWith && note.sharedWith.length > 0 && (
+                <Box sx={{ mb: 1, mt: 2 }}>
+                  <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+                    {note.sharedWith.map((uid) => {
+                      const u = sharedUsersInfo[uid];
+                      return (
+                        <Box
+                          key={uid}
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 1,
+                            pl: 0.5,
+                            pr: 1.5,
+                            py: 0.5,
+                            background: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(255,255,255,0.08)",
+                            backdropFilter: "blur(10px)",
+                            boxShadow:
+                              theme.palette.mode === "dark"
+                                ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)`
+                                : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0, 0, 0, 0.1)`,
+                            borderRadius: 8,
+                          }}
+                        >
+                          <Avatar
+                            src={u?.photoURL || ""}
+                            alt={u?.username || "User"}
+                            sx={{ width: 22, height: 22, fontSize: 11, bgcolor: theme.palette.primary.main, color: "#fff" }}
+                          >
+                            {u?.username ? u.username[0].toUpperCase() : "U"}
+                          </Avatar>
+                          <Typography
+                            variant="caption"
+                            sx={{ color: mode === "dark" ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.7)", fontWeight: 500 }}
+                          >
+                            {u?.username || uid.slice(0, 6) + "..."}
+                          </Typography>
+                        </Box>
+                      );
+                    })}
+                  </Stack>
+                </Box>
+              )}
+
+              {/* Label Chips */}
+              {note.labels && note.labels.length > 0 && (
+                <Box sx={{ width: "100%", mb: 3, ml: 0.2 }}>
+                  <Stack direction="row" display="flex" alignItems="center" spacing={1} useFlexGap flexWrap="wrap">
+                    {note.labels.map((label) => (
+                      <Chip
+                        key={label}
+                        icon={<LabelIcon style={{ color: "inherit", fontSize: "0.9rem" }} />}
+                        label={label}
+                        size="small"
+                        sx={{
+                          fontSize: "0.75rem",
+                          fontWeight: 500,
+                          px: 0.5,
+                          color: mode === "dark" ? "rgba(255, 255, 255, 0.75)" : "rgba(0, 0, 0, 0.7)",
+                          background: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(255,255,255,0.8)",
+                          backdropFilter: "blur(10px)",
+                          boxShadow:
+                            theme.palette.mode === "dark"
+                              ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)`
+                              : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0, 0, 0, 0.1)`,
+                          borderRadius: 8,
+                        }}
+                      />
+                    ))}
+                  </Stack>
+                </Box>
+              )}
+
+              <Box sx={{ pb: 10 }}>
+                <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
+                  {note.content || "*No content saved on this note*"}
+                </ReactMarkdown>
+              </Box>
+
+              {/* Core Action Command Dock */}
+              <GlassActionToolbar
+                mode={mode}
+                isPinned={note.pinned}
+                isDevBeta={isDevBeta}
+                onEdit={() => navigate(`/notes/${note.id}/workspace`)}
+                onShare={() => {
+                  setCollaboratorsDrawerOpen(true);
+                  fetchCurrentUsersFriends();
+                }}
+                onPin={() => handlePinNote(note)}
+                onInfo={() => setDetailsDrawerOpen(true)}
+                onDelete={() => setDeleteDialogOpen(true)}
+                onAiAssistant={() => setAiDrawerOpen(true)}
+              />
+            </>
           )}
-
-          <Box sx={{ pb: 10 }}>
-            <ReactMarkdown components={mdComponents}>
-              {note.content || "*No content saved on this note*"}
-            </ReactMarkdown>
-          </Box>
-
-          {/* Core Action Command Dock */}
-          <GlassActionToolbar
-            mode={mode}
-            isPinned={note.pinned}
-            isDevBeta={isDevBeta}
-            onEdit={() => navigate(`/notes/${note.id}/workspace`)}
-            onShare={() => {
-              setCollaboratorsDrawerOpen(true);
-              fetchCurrentUsersFriends();
-            }}
-            onPin={() => handlePinNote(note)}
-            onInfo={() => setDetailsDrawerOpen(true)}
-            onDelete={() => setDeleteDialogOpen(true)}
-            onAiAssistant={() => setAiDrawerOpen(true)}
-          />
 
           {/* AI WRITING ASSISTANT DRAWER */}
           {isDevBeta && (
@@ -1449,8 +1820,8 @@ const NoteDetail = () => {
                       mode === "dark"
                         ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)`
                         : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
-                    border: "0.1px solid",
-                    borderColor: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)",
+                    border: "none",
+                    // borderColor: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)",
                     transition: "all 0.2s ease-in-out",
                     "& fieldset": { border: "none" },
                     "&:hover": {
