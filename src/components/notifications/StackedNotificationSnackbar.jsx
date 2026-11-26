@@ -117,16 +117,13 @@ const StackedNotificationSnackbar = () => {
 
       const q = query(
         collection(db, "notifications"),
-        where("uid", "==", user.uid),
-        where("seen", "==", false),
-        orderBy("createdAt", "desc"),
-        limit(15)
+        where("uid", "==", user.uid)
       );
 
       unsubscribe = onSnapshot(
         q,
         (snapshot) => {
-          // If first snapshot load, record existing IDs so we don't bombard user with old unseen notifs all at once
+          // On first snapshot load, remember all current notif IDs so we only alert for fresh arrivals
           if (!initialLoadDoneRef.current) {
             snapshot.forEach((d) => knownNotifIdsRef.current.add(d.id));
             initialLoadDoneRef.current = true;
@@ -134,11 +131,13 @@ const StackedNotificationSnackbar = () => {
           }
 
           const newlyArrived = [];
-          snapshot.forEach((docSnap) => {
-            const data = { id: docSnap.id, ...docSnap.data() };
-            if (!knownNotifIdsRef.current.has(data.id)) {
-              knownNotifIdsRef.current.add(data.id);
-              newlyArrived.push(data);
+          snapshot.docChanges().forEach((change) => {
+            if (change.type === "added") {
+              const data = { id: change.doc.id, ...change.doc.data() };
+              if (!data.seen && !knownNotifIdsRef.current.has(data.id)) {
+                knownNotifIdsRef.current.add(data.id);
+                newlyArrived.push(data);
+              }
             }
           });
 
@@ -401,9 +400,9 @@ const StackedNotificationSnackbar = () => {
                   boxShadow: `0 4px 14px ${accent}25`,
                 }}
               >
-                {notif.senderPhoto ? (
+                {notif.senderPhoto || notif.profilePic || notif.photoURL || notif.avatar || notif.senderImage || notif.userPhoto ? (
                   <Avatar
-                    src={notif.senderPhoto}
+                    src={notif.senderPhoto || notif.profilePic || notif.photoURL || notif.avatar || notif.senderImage || notif.userPhoto}
                     alt={notif.senderName || "Sender"}
                     sx={{ width: 42, height: 42, borderRadius: 3.5 }}
                   />

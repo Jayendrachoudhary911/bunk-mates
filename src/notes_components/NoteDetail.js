@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Box,
   Typography,
@@ -18,6 +19,8 @@ import {
   ListItem,
   ListItemAvatar,
   ListItemText,
+  ListItemButton,
+  InputBase,
   FormControl,
   Select,
   MenuItem,
@@ -35,9 +38,41 @@ import SearchIcon from "@mui/icons-material/Search";
 import AddIcon from "@mui/icons-material/Add";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import SendIcon from "@mui/icons-material/Send";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import MenuOpenIcon from "@mui/icons-material/MenuOpen";
+import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
+import PrintIcon from "@mui/icons-material/PrintOutlined";
+import FileDownloadIcon from "@mui/icons-material/FileDownloadOutlined";
+import ContentCopyIcon from "@mui/icons-material/ContentCopyOutlined";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
+import CloseIcon from "@mui/icons-material/Close";
+import ChecklistRtlRoundedIcon from "@mui/icons-material/ChecklistRtlRounded";
+import TimelineRoundedIcon from "@mui/icons-material/TimelineRounded";
+import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import UndoIcon from "@mui/icons-material/Undo";
+import CheckIcon from "@mui/icons-material/Check";
+import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
+import Menu from "@mui/material/Menu";
+import Snackbar from "@mui/material/Snackbar";
+import Alert from "@mui/material/Alert";
+
+import BunkMarkdownRenderer, { extractOutline } from "./BunkMarkdownRenderer";
 import NotesDesktopSidebar from "./NotesDesktopSidebar";
+import NoteTableOfContents from "./NoteTableOfContents";
+import AiChatInput from "./AiChatInput";
+import {
+  getResolvedTripTitle,
+  filterGroqChatModels,
+  DEFAULT_CHAT_MODELS,
+  MODEL_LIMITS,
+  getModelLimitString,
+  extractAndSanitizeImages,
+  restoreImages,
+  parseAiResponse,
+  applyTargetedAiUpdate,
+} from "./NoteWorkspace";
 import { db, auth } from "../firebase";
 import {
   doc,
@@ -51,6 +86,7 @@ import {
   getDocs,
   documentId,
   arrayUnion,
+  serverTimestamp,
 } from "firebase/firestore";
 import BetaAccessGuard from "../components/BetaAccessGuard";
 import { useThemeToggle } from "../contexts/ThemeToggleContext";
@@ -69,133 +105,20 @@ const PROMPT_SUGGESTIONS = [
 
 const getFontFamily = (style) => {
   switch (style) {
-    case "sans":
-      return '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
     case "serif":
       return 'Georgia, Cambria, "Times New Roman", Times, serif';
     case "dyslexic":
       return '"OpenDyslexic", "Comic Sans MS", cursive, sans-serif';
     case "monospace":
-    default:
       return "monospace, Courier New, Courier, sans-serif";
+    case "sans":
+    default:
+      return '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
   }
 };
 
-// Markdown custom components
-const createMdComponents = (mode, dynamicFont) => ({
-  p: ({ children }) => (
-    <Typography
-      variant="body1"
-      sx={{
-        mb: 2,
-        color: "text.primary",
-        fontSize: "0.95rem",
-        lineHeight: 1.6,
-        whiteSpace: "pre-wrap",
-        wordBreak: "break-word",
-        fontFamily: dynamicFont,
-      }}
-    >
-      {children}
-    </Typography>
-  ),
-  h1: ({ children }) => (
-    <Typography
-      variant="h4"
-      sx={{ mb: 1.5, mt: 2.5, fontWeight: 800, color: "text.primary", fontFamily: dynamicFont }}
-    >
-      {children}
-    </Typography>
-  ),
-  h2: ({ children }) => (
-    <Typography
-      variant="h5"
-      sx={{ mb: 1.5, mt: 2, fontWeight: 700, color: "text.primary", fontFamily: dynamicFont }}
-    >
-      {children}
-    </Typography>
-  ),
-  h3: ({ children }) => (
-    <Typography
-      variant="h6"
-      sx={{ mb: 1.5, mt: 1.8, fontWeight: 700, color: "text.primary", fontFamily: dynamicFont }}
-    >
-      {children}
-    </Typography>
-  ),
-  ul: ({ children }) => (
-    <Box
-      component="ul"
-      sx={{
-        pl: 3,
-        mb: 2,
-        color: "text.primary",
-        fontFamily: dynamicFont,
-        "& li": { whiteSpace: "pre-wrap", wordBreak: "break-word", mb: 0.5 },
-      }}
-    >
-      {children}
-    </Box>
-  ),
-  ol: ({ children }) => (
-    <Box
-      component="ol"
-      sx={{
-        pl: 3,
-        mb: 2,
-        color: "text.primary",
-        fontFamily: dynamicFont,
-        "& li": { whiteSpace: "pre-wrap", wordBreak: "break-word", mb: 0.5 },
-      }}
-    >
-      {children}
-    </Box>
-  ),
-  li: ({ children }) => (
-    <Typography
-      component="li"
-      sx={{ color: "text.primary", whiteSpace: "pre-wrap", wordBreak: "break-word", fontFamily: dynamicFont }}
-    >
-      {children}
-    </Typography>
-  ),
-  code: ({ children }) => (
-    <Box
-      component="code"
-      sx={{
-        bgcolor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.04)",
-        px: 0.8,
-        py: 0.3,
-        borderRadius: 1.5,
-        fontSize: "0.9em",
-        fontFamily: "monospace",
-        whiteSpace: "pre-wrap",
-        wordBreak: "break-word",
-        color: mode === "dark" ? "#ffb454" : "#d32f2f",
-      }}
-    >
-      {children}
-    </Box>
-  ),
-  br: () => <br />,
-  pre: ({ children }) => (
-    <Box
-      component="pre"
-      sx={{
-        bgcolor: mode === "dark" ? "rgba(0,0,0,0.2)" : "rgba(0,0,0,0.02)",
-        p: 2,
-        borderRadius: 2.5,
-        overflow: "auto",
-        border: "none",
-        mb: 2,
-        whiteSpace: "pre-wrap",
-        wordBreak: "break-word",
-      }}
-    >
-      {children}
-    </Box>
-  ),
-});
+// Markdown rendering is powered by BunkMarkdownRenderer (supports KaTeX, Prism, alerts, and interactive checklists)
+
 
 // Bottom control toolbar
 const GlassActionToolbar = ({
@@ -208,6 +131,9 @@ const GlassActionToolbar = ({
   onInfo,
   onDelete,
   onAiAssistant,
+  onExport,
+  onOutline,
+  hasOutline,
 }) => {
   const handlePinClick = (event) => {
     onPin();
@@ -375,25 +301,67 @@ const GlassActionToolbar = ({
         </Tooltip>
       </Box>
 
-      {/* Info Section */}
-      <Tooltip title="Note Details">
-        <IconButton
-          onClick={onInfo}
-          sx={{
-            p: 2,
-            borderRadius: 8,
-            backdropFilter: "blur(15px) saturate(180%)",
-            WebkitBackdropFilter: "blur(15px) saturate(180%)",
-            backgroundColor: mode === "dark" ? "#1d1d1d07" : "rgba(255, 255, 255, 0.07)",
-            boxShadow:
-              mode === "dark"
-                ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)`
-                : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
-          }}
-        >
-          <InfoOutlinedIcon sx={{ fontSize: "1.35rem" }} />
-        </IconButton>
-      </Tooltip>
+      {/* Right Action Icons: Outline, Export & Info */}
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        {hasOutline && (
+          <Tooltip title="Table of Contents">
+            <IconButton
+              onClick={onOutline}
+              sx={{
+                p: 2,
+                borderRadius: 8,
+                backdropFilter: "blur(15px) saturate(180%)",
+                WebkitBackdropFilter: "blur(15px) saturate(180%)",
+                backgroundColor: mode === "dark" ? "#1d1d1d07" : "rgba(255, 255, 255, 0.07)",
+                boxShadow:
+                  mode === "dark"
+                    ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)`
+                    : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
+              }}
+            >
+              <MenuOpenIcon sx={{ fontSize: "1.35rem" }} />
+            </IconButton>
+          </Tooltip>
+        )}
+
+        <Tooltip title="Export / Print Note">
+          <IconButton
+            onClick={onExport}
+            sx={{
+              p: 2,
+              borderRadius: 8,
+              backdropFilter: "blur(15px) saturate(180%)",
+              WebkitBackdropFilter: "blur(15px) saturate(180%)",
+              backgroundColor: mode === "dark" ? "#1d1d1d07" : "rgba(255, 255, 255, 0.07)",
+              boxShadow:
+                mode === "dark"
+                  ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)`
+                  : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
+            }}
+          >
+            <FileDownloadIcon sx={{ fontSize: "1.35rem" }} />
+          </IconButton>
+        </Tooltip>
+
+        <Tooltip title="Note Details">
+          <IconButton
+            onClick={onInfo}
+            sx={{
+              p: 2,
+              borderRadius: 8,
+              backdropFilter: "blur(15px) saturate(180%)",
+              WebkitBackdropFilter: "blur(15px) saturate(180%)",
+              backgroundColor: mode === "dark" ? "#1d1d1d07" : "rgba(255, 255, 255, 0.07)",
+              boxShadow:
+                mode === "dark"
+                  ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)`
+                  : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
+            }}
+          >
+            <InfoOutlinedIcon sx={{ fontSize: "1.35rem" }} />
+          </IconButton>
+        </Tooltip>
+      </Box>
     </Box>
   );
 };
@@ -423,15 +391,26 @@ const NoteDetail = () => {
   const [loadingFriends, setLoadingFriends] = useState(false);
   const [searchCollaboratorQuery, setSearchCollaboratorQuery] = useState("");
 
+  // Connected Trip states (when note is linked to a trip)
+  const [selectedTripObj, setSelectedTripObj] = useState(null);
+  const [tripChecklist, setTripChecklist] = useState([]);
+  const [tripTimeline, setTripTimeline] = useState([]);
+  const [tripBudget, setTripBudget] = useState(null);
+
   const [userType, setUserType] = useState(null);
 
   // AI Assistant States
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
   const [aiApiKey, setAiApiKey] = useState("");
-  const [aiModel, setAiModel] = useState("qwen/qwen3.6-27b");
-  const [availableModels, setAvailableModels] = useState([]);
+  const [aiModel, setAiModel] = useState("llama-3.3-70b-versatile");
+  const [availableModels, setAvailableModels] = useState(DEFAULT_CHAT_MODELS);
   const [aiPrompt, setAiPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [aiChatMessages, setAiChatMessages] = useState([]);
+  const [tripSectionExpanded, setTripSectionExpanded] = useState(false);
+  const [tocSectionExpanded, setTocSectionExpanded] = useState(false);
+  const chatMessagesEndRef = useRef(null);
+  const previousContentBeforeAiRef = useRef(null);
 
   const collaboratorCacheRef = useRef({});
   const { mode, accent } = useThemeToggle();
@@ -462,10 +441,87 @@ const NoteDetail = () => {
   }, [userType]);
 
   const dynamicFontFamily = useMemo(() => {
-    return getFontFamily(note?.fontStyle || "monospace");
+    return getFontFamily(note?.fontStyle || "sans");
   }, [note?.fontStyle]);
 
-  const mdComponents = useMemo(() => createMdComponents(mode, dynamicFontFamily), [mode, dynamicFontFamily]);
+  // Outline / Table of Contents
+  const [outlineDrawerOpen, setOutlineDrawerOpen] = useState(false);
+  const outline = useMemo(() => extractOutline(note?.content || ""), [note?.content]);
+
+  const handleScrollToHeading = useCallback((item, index) => {
+    const headings = document.querySelectorAll("h1, h2, h3, h4");
+    const target =
+      Array.from(headings).find(
+        (el) => el.textContent.trim().toLowerCase() === item.text.trim().toLowerCase()
+      ) ||
+      headings[index] ||
+      (item.id ? document.getElementById(item.id) : null);
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, []);
+
+  // Export Menu Anchor & Feedback Snackbar
+  const [exportMenuAnchor, setExportMenuAnchor] = useState(null);
+  const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "info" });
+
+  // Interactive task list toggle in View mode directly syncing to Firestore
+  const handleToggleTaskDetail = useCallback(async (taskIdx, newChecked, updatedMarkdown) => {
+    if (!id || !note) return;
+    try {
+      setNote((prev) => ({ ...prev, content: updatedMarkdown }));
+      await updateDoc(doc(db, "notes", id), {
+        content: updatedMarkdown,
+      });
+    } catch (err) {
+      console.error("Failed to update task checklist in NoteDetail:", err);
+    }
+  }, [id, note]);
+
+  // Direct content updates (e.g. adding table rows and columns) syncing to Firestore
+  const handleUpdateContentDetail = useCallback(async (updatedMarkdown) => {
+    if (!id || !note) return;
+    try {
+      setNote((prev) => ({ ...prev, content: updatedMarkdown }));
+      await updateDoc(doc(db, "notes", id), {
+        content: updatedMarkdown,
+      });
+      setSnackbar({ open: true, message: "Table updated!", severity: "success" });
+    } catch (err) {
+      console.error("Failed to update note content in NoteDetail:", err);
+    }
+  }, [id, note]);
+
+  // Export & Print actions
+  const handlePrint = useCallback(() => {
+    setExportMenuAnchor(null);
+    window.print();
+  }, []);
+
+  const handleDownloadMarkdown = useCallback(() => {
+    setExportMenuAnchor(null);
+    if (!note?.content) return;
+    const blob = new Blob([note.content], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const safeTitle = (note.title || "bunkmate-note").replace(/[^\w.-]/g, "_");
+    link.href = url;
+    link.download = `${safeTitle}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    setSnackbar({ open: true, message: "Downloaded Markdown (.md) note!", severity: "success" });
+  }, [note?.content, note?.title]);
+
+  const handleCopyMarkdown = useCallback(() => {
+    setExportMenuAnchor(null);
+    if (!note?.content) return;
+    if (navigator?.clipboard) {
+      navigator.clipboard.writeText(note.content);
+      setSnackbar({ open: true, message: "Copied note content to clipboard!", severity: "success" });
+    }
+  }, [note?.content]);
 
   useBackButtonClose(detailsDrawerOpen, () => setDetailsDrawerOpen(false));
   useBackButtonClose(collaboratorsDrawerOpen, () => setCollaboratorsDrawerOpen(false));
@@ -493,12 +549,53 @@ const NoteDetail = () => {
           // Access 'type' or 'userType' from user doc
           setUserType(data.type || data.userType || null);
 
-          if (data.groqApiKey) {
-            setAiApiKey(data.groqApiKey);
-          }
-          if (data.groqModels && Array.isArray(data.groqModels) && data.groqModels.length > 0) {
-            setAvailableModels(data.groqModels);
-            setAiModel(data.groqModels[0]);
+          // Support all standard database key locations in user doc, plus local fallbacks
+          const fetchedApiKey = (
+            data.groqApiKey ||
+            data.apiKey ||
+            data.aiApiKey ||
+            data.preferences?.ai?.groqApiKey ||
+            data.ai?.groqApiKey ||
+            data.apiKeys?.groq ||
+            localStorage.getItem("groqApiKey") ||
+            localStorage.getItem("REACT_APP_GROQ_API_KEY") ||
+            process.env.REACT_APP_GROQ_API_KEY ||
+            ""
+          ).trim();
+
+          if (fetchedApiKey) {
+            setAiApiKey(fetchedApiKey);
+
+            // Dynamically fetch available chat models from Groq using verified key
+            fetch("https://api.groq.com/openai/v1/models", {
+              headers: { Authorization: `Bearer ${fetchedApiKey}` },
+            })
+              .then((res) => (res.ok ? res.json() : null))
+              .then((json) => {
+                if (json?.data) {
+                  const chatModels = filterGroqChatModels(json.data);
+                  if (chatModels.length > 0) {
+                    setAvailableModels(chatModels);
+                    setAiModel((prev) => (chatModels.includes(prev) ? prev : chatModels[0]));
+                    return;
+                  }
+                }
+                const docFiltered = filterGroqChatModels(data.groqModels || []);
+                const finalModels = docFiltered.length > 0 ? docFiltered : DEFAULT_CHAT_MODELS;
+                setAvailableModels(finalModels);
+                setAiModel((prev) => (finalModels.includes(prev) ? prev : finalModels[0]));
+              })
+              .catch(() => {
+                const docFiltered = filterGroqChatModels(data.groqModels || []);
+                const finalModels = docFiltered.length > 0 ? docFiltered : DEFAULT_CHAT_MODELS;
+                setAvailableModels(finalModels);
+                setAiModel((prev) => (finalModels.includes(prev) ? prev : finalModels[0]));
+              });
+          } else {
+            const docFiltered = filterGroqChatModels(data.groqModels || []);
+            const finalModels = docFiltered.length > 0 ? docFiltered : DEFAULT_CHAT_MODELS;
+            setAvailableModels(finalModels);
+            setAiModel((prev) => (finalModels.includes(prev) ? prev : finalModels[0]));
           }
         }
       },
@@ -566,6 +663,9 @@ const NoteDetail = () => {
             labels: data.labels || [],
             sharedWith: data.sharedWith || [],
             fontStyle: data.fontStyle || "monospace",
+            tripId: data.tripId || null,
+            tripTitle: data.tripTitle || null,
+            tripFolder: data.tripFolder || null,
           };
           setNote(loadedNote);
 
@@ -586,6 +686,68 @@ const NoteDetail = () => {
 
     return () => unsubscribe();
   }, [id, fetchCollaboratorProfiles]);
+
+  // Real-time listener for Connected Trip data (trips/{id}, checklist, timeline, budget)
+  useEffect(() => {
+    if (!note?.tripId) {
+      setSelectedTripObj(null);
+      setTripChecklist([]);
+      setTripTimeline([]);
+      setTripBudget(null);
+      return;
+    }
+
+    const tripDocRef = doc(db, "trips", note.tripId);
+    const unsubTrip = onSnapshot(
+      tripDocRef,
+      (snap) => {
+        if (snap.exists()) {
+          setSelectedTripObj({ id: snap.id, ...snap.data() });
+        } else {
+          setSelectedTripObj(null);
+        }
+      },
+      (err) => console.warn("Trip sync warning in NoteDetail:", err)
+    );
+
+    const checklistRef = collection(db, `trips/${note.tripId}/checklist`);
+    const unsubChecklist = onSnapshot(
+      checklistRef,
+      (snap) => {
+        setTripChecklist(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      },
+      (err) => console.warn("Checklist sync warning in NoteDetail:", err)
+    );
+
+    const timelineRef = collection(db, `trips/${note.tripId}/timeline`);
+    const unsubTimeline = onSnapshot(
+      timelineRef,
+      (snap) => {
+        setTripTimeline(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      },
+      (err) => console.warn("Timeline sync warning in NoteDetail:", err)
+    );
+
+    const budgetRef = doc(db, "budgets", note.tripId);
+    const unsubBudget = onSnapshot(
+      budgetRef,
+      (snap) => {
+        if (snap.exists()) {
+          setTripBudget(snap.data());
+        } else {
+          setTripBudget(null);
+        }
+      },
+      (err) => console.warn("Budget sync warning in NoteDetail:", err)
+    );
+
+    return () => {
+      unsubTrip();
+      unsubChecklist();
+      unsubTimeline();
+      unsubBudget();
+    };
+  }, [note?.tripId]);
 
   // Fetch all existing labels across user workspace collections
   useEffect(() => {
@@ -726,22 +888,110 @@ const NoteDetail = () => {
   // Helper function to remove reasoning blocks (<think>...</think>)
   const stripReasoningProcess = (rawText) => {
     if (!rawText) return "";
-    return rawText.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+    let cleaned = rawText.replace(/<think>[\s\S]*?<\/think>/gi, "");
+    cleaned = cleaned.replace(/<think>[\s\S]*/gi, "");
+    return cleaned.trim();
   };
 
-  // Execute AI Prompt directly on Note Detail
-  const handleExecuteAiPrompt = async () => {
-    if (!aiPrompt.trim() || !note) return;
+  // Insert AI message content into the note in Firestore and state
+  const handleInsertAiMessage = async (msgId, contentToInsert) => {
+    if (!contentToInsert || !note?.id) return;
+    try {
+      const prev = note.content || "";
+      const updated = prev ? `${prev}\n\n${contentToInsert}` : contentToInsert;
+      await updateDoc(doc(db, "notes", note.id), {
+        content: updated,
+        updatedAt: serverTimestamp(),
+      });
+      setNote((n) => ({ ...n, content: updated }));
+      setAiChatMessages((prevMsgs) =>
+        prevMsgs.map((m) => (m.id === msgId ? { ...m, inserted: true } : m))
+      );
+      setSnackbar({ open: true, message: "Content inserted into note", severity: "success" });
+    } catch (err) {
+      console.error("Failed to insert AI content into note:", err);
+      alert("Failed to insert content: " + err.message);
+    }
+  };
+
+  // Undo direct AI update
+  const handleUndoAiUpdate = async (prevContent, msgId) => {
+    if (prevContent === undefined || !note?.id) return;
+    try {
+      await updateDoc(doc(db, "notes", note.id), {
+        content: prevContent,
+        updatedAt: serverTimestamp(),
+      });
+      setNote((n) => ({ ...n, content: prevContent }));
+      setAiChatMessages((prevMsgs) =>
+        prevMsgs.map((m) => (m.id === msgId ? { ...m, undone: true } : m))
+      );
+      setSnackbar({ open: true, message: "Reverted note changes", severity: "info" });
+    } catch (err) {
+      console.error("Failed to revert note content:", err);
+    }
+  };
+
+  // Execute AI Prompt on Note Detail with chat interaction
+  const handleExecuteAiPrompt = async (customPrompt) => {
+    const promptToRun = (typeof customPrompt === "string" ? customPrompt : aiPrompt).trim();
+    if (!promptToRun || !note) return;
     if (!aiApiKey) {
       alert("No valid Groq API key found in your user profile.");
       return;
     }
 
+    const userMsg = {
+      id: Date.now().toString(),
+      role: "user",
+      content: promptToRun,
+      timestamp: new Date(),
+    };
+    setAiChatMessages((prev) => [...prev, userMsg]);
+    setAiPrompt("");
     setIsGenerating(true);
 
     try {
-      const systemInstruction =
-        "You are a concise AI note assistant. Write clear, well-summarized, and fully completed Markdown notes. Do NOT leave responses unfinished or truncated in the middle, and do NOT include internal reasoning, thinking tags, or meta explanations.";
+      // 1. Sanitize base64 images into lightweight placeholders to prevent token blowouts (e.g. 77,000+ tokens)
+      const { sanitizedText, imageMap } = extractAndSanitizeImages(note.content || "");
+      const MAX_CONTEXT_CHARS = 16000;
+      const contextToSend = sanitizedText.length > MAX_CONTEXT_CHARS
+        ? sanitizedText.slice(0, MAX_CONTEXT_CHARS) + "\n\n[Content truncated to fit model token limits]"
+        : sanitizedText;
+
+      const systemInstruction = `You are BunkMate's intelligent Note Assistant and Editor.
+You have the user's note content as reference context.
+
+Analyze the user's request and respond strictly in JSON with one of these three formats:
+
+1. TARGETED EDIT (when user asks to change, edit, fix, update, replace, or add a specific line, phrase, or section):
+{
+  "type": "edit_target",
+  "target": "<exact existing line or text from the note to be replaced>",
+  "replacement": "<the new updated line or text to replace the target>",
+  "message": "<concise 1-sentence description of what was changed>"
+}
+RULES FOR edit_target:
+- "target" MUST match the exact text or line in the note as closely as possible.
+- If user asks to add something to the note, set "target": "end" and "replacement": "<new text>".
+- NEVER return the whole note in "replacement". Only provide the replacement for that targeted line or segment.
+
+2. SPECIFIC ANSWER / QUESTION (when user asks a question, requests a summary, ideas, explanation, calculation, or chat):
+{
+  "type": "answer",
+  "message": "<clear, direct answer answering ONLY that particular question. Do NOT rewrite or dump the entire note.>"
+}
+
+3. FULL REWRITE (ONLY when user explicitly asks to rewrite or reformat the ENTIRE note, e.g. "rewrite the whole note"):
+{
+  "type": "rewrite_all",
+  "content": "<the complete rewritten note in clean Markdown>",
+  "message": "<concise description of the rewrite>"
+}
+
+IMPORTANT:
+- If placeholders like __BUNKMATE_IMG_0__ are present, preserve them.
+- Output ONLY valid JSON. No conversational preamble outside JSON. No <think> tags.`;
 
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
@@ -750,76 +1000,94 @@ const NoteDetail = () => {
           Authorization: `Bearer ${aiApiKey}`,
         },
         body: JSON.stringify({
-          model: aiModel || "qwen/qwen3.6-27b",
+          model: aiModel || "llama-3.3-70b-versatile",
           messages: [
             { role: "system", content: systemInstruction },
             {
               role: "user",
-              content: `Existing Note Content:\n"""\n${note.content}\n"""\n\nTask Instructions: ${aiPrompt}\n\nProvide a concise, summary-focused, and completely finished note output.`,
+              content: `Note Content:\n"""\n${contextToSend}\n"""\n\nUser Request: ${promptToRun}\n\nRespond with the required JSON object.`,
             },
           ],
-          temperature: 0.6,
-          max_tokens: 2048,
+          response_format: { type: "json_object" },
+          temperature: 0.5,
         }),
       });
 
       if (!response.ok) {
-        throw new Error(`Groq API Error: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      let rawText = data.choices[0]?.message?.content || "";
-      const cleanedResult = stripReasoningProcess(rawText);
-
-      if (cleanedResult) {
-        const updatedContent = note.content ? `${note.content}\n\n${cleanedResult}` : cleanedResult;
-
-        let newTitle = note.title;
-        // Auto-generate title if currently missing or default
-        if (!note.title.trim() || note.title.toLowerCase().includes("untitled")) {
-          try {
-            const titleResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${aiApiKey}`,
-              },
-              body: JSON.stringify({
-                model: aiModel || "qwen/qwen3.6-27b",
-                messages: [
-                  { role: "system", content: "Generate a 3-6 word short note title. Output ONLY the title." },
-                  { role: "user", content: `Summarize a title for this note:\n${updatedContent}` },
-                ],
-                temperature: 0.5,
-                max_tokens: 60,
-              }),
-            });
-
-            if (titleResponse.ok) {
-              const titleData = await titleResponse.json();
-              const generatedTitle = stripReasoningProcess(
-                titleData.choices[0]?.message?.content || ""
-              ).replace(/^["']|["']$/g, "");
-              if (generatedTitle) newTitle = generatedTitle;
-            }
-          } catch (tErr) {
-            console.error("Auto title generation failed:", tErr);
+        let errDetail = `Groq API responded with status ${response.status}`;
+        try {
+          const errData = await response.json();
+          if (errData?.error?.message) {
+            errDetail = errData.error.message;
           }
-        }
-
-        await updateDoc(doc(db, "notes", note.id), {
-          content: updatedContent,
-          title: newTitle,
-        });
+        } catch (_) {}
+        throw new Error(errDetail);
       }
 
-      setAiPrompt("");
-      setAiDrawerOpen(false);
+      const resultData = await response.json();
+      const rawText = resultData?.choices?.[0]?.message?.content || "";
+      const cleanedGenerated = stripReasoningProcess(rawText);
+      const parsedAi = parseAiResponse(cleanedGenerated);
+
+      // Apply targeted update or extract answer
+      const updateResult = applyTargetedAiUpdate(sanitizedText, parsedAi);
+
+      if (updateResult.isDirect && updateResult.success) {
+        // Restore base64 images into the updated note content
+        const restoredNote = restoreImages(updateResult.updatedContent, imageMap, true);
+        const prevContent = note.content || "";
+        previousContentBeforeAiRef.current = prevContent;
+        await updateDoc(doc(db, "notes", note.id), {
+          content: restoredNote,
+          updatedAt: serverTimestamp(),
+        });
+        setNote((n) => ({ ...n, content: restoredNote }));
+
+        const assistantMsg = {
+          id: (Date.now() + 1).toString(),
+          role: "assistant",
+          content: updateResult.message,
+          timestamp: new Date(),
+          isDirectUpdate: true,
+          prevContent: prevContent,
+        };
+        setAiChatMessages((prev) => [...prev, assistantMsg]);
+      } else {
+        // Question answer, summary, or suggestion: stays in chat with "+ Insert into note"
+        const displayAnswer = restoreImages(updateResult.message || parsedAi.message || cleanedGenerated, imageMap);
+        const assistantMsg = {
+          id: (Date.now() + 1).toString(),
+          role: "assistant",
+          content: displayAnswer,
+          timestamp: new Date(),
+        };
+        setAiChatMessages((prev) => [...prev, assistantMsg]);
+      }
     } catch (err) {
       console.error("AI Generation Error:", err);
-      alert("Failed to generate content: " + err.message);
+      let errorText = `⚠️ AI Assistant error: ${err.message}`;
+      if (
+        err.message &&
+        (err.message.includes("ITPM") ||
+          err.message.includes("Request too large") ||
+          err.message.includes("tokens per minute") ||
+          err.message.includes("Rate limit"))
+      ) {
+        errorText += `\n\n💡 Tip: Try switching to "llama-3.3-70b-versatile" (30k TPM) using the model selector above.`;
+      }
+      const errMsg = {
+        id: (Date.now() + 1).toString(),
+        role: "assistant",
+        content: errorText,
+        timestamp: new Date(),
+        isError: true,
+      };
+      setAiChatMessages((prev) => [...prev, errMsg]);
     } finally {
       setIsGenerating(false);
+      setTimeout(() => {
+        chatMessagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      }, 100);
     }
   };
 
@@ -870,15 +1138,19 @@ const NoteDetail = () => {
     <ThemeProvider theme={theme}>
       <BetaAccessGuard>
         <Box
+          component={motion.div}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.28, ease: "easeOut" }}
           sx={{
-            p: { xs: 3, md: 3, lg: 4 },
-            px: { xs: 2, md: 4, lg: 5 },
-            backgroundColor: theme.palette.background.default,
+            p: { xs: 2.5, sm: 3, md: 3, lg: 3.5 },
+            px: { xs: 2, sm: 3, md: 3, lg: 3.5 },
+            backgroundColor: 'transparent',
             color: theme.palette.text.primary,
             minHeight: "100vh",
-            maxWidth: isDesktop ? 1680 : 700,
+            maxWidth: isDesktop ? '100%' : 700,
             mx: "auto",
-            pt: { xs: 13, md: 3 },
+            pt: { xs: 12, md: 3 },
             pb: { xs: 12, md: 6 },
             boxSizing: "border-box",
             position: "relative",
@@ -913,7 +1185,7 @@ const NoteDetail = () => {
               sx={{
                 display: "flex",
                 flexDirection: "row",
-                gap: { md: 3.5, lg: 4.5 },
+                gap: { md: 3.5, lg: 2.5 },
                 width: "100%",
                 alignItems: "flex-start",
               }}
@@ -929,6 +1201,12 @@ const NoteDetail = () => {
 
               {/* Right Column: Desktop Note View Canvas */}
               <Box
+                component={motion.div}
+                key={id}
+                initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: -6, filter: "blur(2px)" }}
+                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
                 sx={{
                   flex: 1,
                   minWidth: 0,
@@ -943,17 +1221,17 @@ const NoteDetail = () => {
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
-                    p: 1.5,
-                    px: 2,
-                    borderRadius: 5,
-                    background: mode === "dark"
-                      ? "rgba(255, 255, 255, 0.025)"
-                      : "rgba(0, 0, 0, 0.015)",
+                    p: 1.2,
+                    position: "sticky",
+                    top: 21,
+                    zIndex: 1000,
+                    borderRadius: 8,
+                    backgroundColor: mode === 'dark' ? "#0c0c0c" : "#f8f9fa",
                     backdropFilter: "blur(16px)",
-                    boxShadow: mode === "dark"
-                      ? "0 8px 30px rgba(0, 0, 0, 0.25)"
-                      : "0 8px 30px rgba(0, 0, 0, 0.03)",
-                    border: "none",
+                    border: `1px solid ${
+                      mode === 'dark' ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.08)"
+                    }`,
+                    boxShadow: "none",
                   }}
                 >
                   {/* Left: Back button & Metadata */}
@@ -964,7 +1242,7 @@ const NoteDetail = () => {
                         onClick={() => navigate(-1)}
                         sx={{
                           p: 1,
-                          borderRadius: 3.5,
+                          borderRadius: 6,
                           background: mode === "dark"
                             ? "rgba(255, 255, 255, 0.06)"
                             : "rgba(0, 0, 0, 0.04)",
@@ -993,63 +1271,49 @@ const NoteDetail = () => {
                       </Typography>
                     )}
 
-                    <Box
-                      sx={{
-                        display: { xs: "none", lg: "flex" },
-                        alignItems: "center",
-                        gap: 1,
-                        px: 1.2,
-                        py: 0.3,
-                        borderRadius: 3,
-                        background: mode === "dark"
-                          ? "rgba(255, 255, 255, 0.04)"
-                          : "rgba(0, 0, 0, 0.03)",
-                      }}
-                    >
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          fontWeight: 600,
-                          fontSize: "0.75rem",
-                          color: mode === "dark" ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.55)",
-                        }}
-                      >
-                        {wordCount} words • {readingTime} min read
-                      </Typography>
-                    </Box>
                   </Box>
 
                   {/* Right: Actions (Edit, Pin, Share, Info, Delete, AI) */}
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                    <Button
-                      variant="contained"
-                      startIcon={<EditIcon sx={{ fontSize: 17 }} />}
-                      onClick={() => navigate(`/notes/${note.id}/workspace`)}
-                      size="small"
-                      sx={{
-                        borderRadius: 4.5,
-                        px: 2.2,
-                        py: 0.7,
-                        textTransform: "none",
-                        fontWeight: 700,
-                        fontSize: "0.82rem",
-                        bgcolor: mode === "dark" ? "#ffffff" : "#0f172a",
-                        color: mode === "dark" ? "#000000" : "#ffffff",
-                        boxShadow: "0 4px 14px rgba(0, 0, 0, 0.15)",
-                        "&:hover": {
-                          bgcolor: mode === "dark" ? "#e2e8f0" : "#1e293b",
-                        },
-                      }}
-                    >
-                      Edit Note
-                    </Button>
+<Button
+  variant="contained"
+  startIcon={<EditIcon sx={{ fontSize: 18 }} />}
+  onClick={() => navigate(`/notes/${note.id}/workspace`)}
+  sx={{
+    height: 34,
+    borderRadius: 8,
+    px: 2,
+    fontWeight: 700,
+    fontSize: "0.85rem",
+    textTransform: "none",
+    backgroundColor: mode === "dark" ? "#ffffff" : "#000000",
+    color: mode === "dark" ? "#313131" : "#ffffff",
+    boxShadow:
+      mode === "dark"
+        ? "inset 0 1px 10px rgba(1, 1, 1, 0.64), 0 1px 4px rgba(0,0,0,0.1)"
+        : "inset 0 1px 4px rgba(255, 255, 255, 0.11), 0 1px 4px rgba(0,0,0,0.1)",
+    transition: "all 0.2s ease",
+    "&:hover": {
+      backgroundColor:
+        mode === "dark"
+          ? "rgba(255, 255, 255, 0.85)"
+          : "rgba(0, 0, 0, 0.85)",
+      transform: "translateY(-1px)",
+    },
+    "&:active": {
+      transform: "scale(0.98)",
+    },
+  }}
+>
+  Edit
+</Button>
 
                     <Tooltip title={note.pinned ? "Unpin Note" : "Pin Note"}>
                       <IconButton
                         size="small"
                         onClick={() => handlePinNote(note)}
                         sx={{
-                          borderRadius: 3.5,
+                          borderRadius: 6,
                           p: 0.8,
                           background: note.pinned
                             ? mode === "dark" ? "rgba(255,255,255,0.18)" : "rgba(0,0,0,0.1)"
@@ -1072,7 +1336,7 @@ const NoteDetail = () => {
                           fetchCurrentUsersFriends();
                         }}
                         sx={{
-                          borderRadius: 3.5,
+                          borderRadius: 6,
                           p: 0.8,
                           background: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
                           color: mode === "dark" ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.7)",
@@ -1090,7 +1354,7 @@ const NoteDetail = () => {
                         size="small"
                         onClick={() => setDetailsDrawerOpen(true)}
                         sx={{
-                          borderRadius: 3.5,
+                          borderRadius: 6,
                           p: 0.8,
                           background: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
                           color: mode === "dark" ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.7)",
@@ -1109,7 +1373,7 @@ const NoteDetail = () => {
                           size="small"
                           onClick={() => setAiDrawerOpen(true)}
                           sx={{
-                            borderRadius: 3.5,
+                          borderRadius: 6,
                             p: 0.8,
                             background: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
                             color: theme.palette.primary.main,
@@ -1123,17 +1387,35 @@ const NoteDetail = () => {
                       </Tooltip>
                     )}
 
+                    <Tooltip title="Export / Print Note">
+                      <IconButton
+                        size="small"
+                        onClick={(e) => setExportMenuAnchor(e.currentTarget)}
+                        sx={{
+                          borderRadius: 6,
+                          p: 0.8,
+                          background: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                          color: mode === "dark" ? "#fff" : "#000",
+                          "&:hover": {
+                            background: mode === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
+                          },
+                        }}
+                      >
+                        <FileDownloadIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+
                     <Tooltip title="Delete Note">
                       <IconButton
                         size="small"
                         onClick={() => setDeleteDialogOpen(true)}
                         sx={{
-                          borderRadius: 3.5,
+                          borderRadius: 6,
                           p: 0.8,
-                          background: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                          background: mode === "dark" ? "rgba(239, 68, 68, 0.15)" : "rgba(239, 68, 68, 0.15)",
                           color: theme.palette.error.main,
                           "&:hover": {
-                            background: "rgba(239, 68, 68, 0.15)",
+                            background: "rgba(239, 68, 68, 0.43)",
                           },
                         }}
                       >
@@ -1147,20 +1429,15 @@ const NoteDetail = () => {
                 <Box
                   sx={{
                     borderRadius: 6,
-                    p: { md: 3.5, lg: 4.5 },
-                    background: mode === "dark"
-                      ? "linear-gradient(135deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0.015) 100%)"
-                      : "linear-gradient(135deg, rgba(0, 0, 0, 0.02) 0%, rgba(0, 0, 0, 0.008) 100%)",
-                    backdropFilter: "blur(24px)",
-                    WebkitBackdropFilter: "blur(24px)",
-                    boxShadow: mode === "dark"
-                      ? "0 16px 45px -15px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.08)"
-                      : "0 16px 45px -15px rgba(0, 0, 0, 0.06), inset 0 1px 1px rgba(255, 255, 255, 0.9)",
+                    p: { md: 3.5, lg: 2.5 },
+                    background: 'transparent',
+                    boxShadow: 'none',
                     border: "none",
                     minHeight: "75vh",
                     display: "flex",
                     flexDirection: "column",
                     gap: 2,
+                    userSelect: "text"
                   }}
                 >
                   <Typography
@@ -1175,6 +1452,35 @@ const NoteDetail = () => {
                   >
                     {note.title || "Untitled Note"}
                   </Typography>
+
+
+                    <Box sx={{ display: "flex", gap: 0.8, flexWrap: "wrap", alignItems: "center" }}>
+
+                    <Box
+                      sx={{
+                        display: { xs: "none", lg: "flex" },
+                        alignItems: "center",
+                        gap: 1,
+                        px: 1.2,
+                        py: 0.3,
+                        borderRadius: 3,
+                        background: mode === "dark"
+                          ? "rgba(255, 255, 255, 0.04)"
+                          : "rgba(0, 0, 0, 0.03)",
+                      }}
+                    >
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 600,
+                          fontSize: "0.75rem",
+                          color: mode === "dark" ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.55)",
+                        }}
+                      >
+                        {readingTime} min read
+                      </Typography>
+                    </Box>
+                    </Box>
 
                   {/* Collaborator Avatars */}
                   {note.sharedWith && note.sharedWith.length > 0 && (
@@ -1237,12 +1543,628 @@ const NoteDetail = () => {
                     </Box>
                   )}
 
-                  <Box sx={{ mt: 1, lineHeight: 1.7, flex: 1 }}>
-                    <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
-                      {note.content || "*No content saved on this note*"}
-                    </ReactMarkdown>
+                  <Box sx={{ mt: 1, lineHeight: 1.7, flex: 1, userSelect: "text" }}>
+                    <BunkMarkdownRenderer
+                      content={note.content}
+                      mode={mode}
+                      dynamicFont={dynamicFontFamily}
+                      onToggleTask={handleToggleTaskDetail}
+                      onUpdateContent={handleUpdateContentDetail}
+                    />
                   </Box>
                 </Box>
+              </Box>
+
+              {/* Right Column: Dedicated Persistent Table of Contents, Sticky Connected Trip Card & AI Assistant */}
+              <Box
+                sx={{
+                  width: aiDrawerOpen ? { md: 290, lg: 330 } : { md: 240, lg: 280 },
+                  transition: "width 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
+                  flexShrink: 0,
+                  display: { xs: "none", md: "flex" },
+                  flexDirection: "column",
+                  gap: 1.2,
+                  position: "sticky",
+                  top: 20,
+                  alignSelf: "flex-start",
+                  height: "calc(100vh - 40px)",
+                  maxHeight: "calc(100vh - 40px)",
+                  overflow: "hidden",
+                  pr: 0.5,
+                  scrollbarWidth: "none",
+                  "&::-webkit-scrollbar": { display: "none" },
+                }}
+              >
+                {/* ── 1. Connected Trip Section (Collapsible Accordion when AI is open) ── */}
+                {note?.tripId ? (
+                  aiDrawerOpen && !tripSectionExpanded ? (
+                    <Box
+                      onClick={() => setTripSectionExpanded(true)}
+                      sx={{
+                        p: 1.2,
+                        px: 1.6,
+                        borderRadius: 4.5,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        cursor: "pointer",
+                        backgroundColor: mode === "dark" ? "#0c0c0c" : "#f8f9fa",
+                        border: `1px solid ${
+                          mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)"
+                        }`,
+                        transition: "all 0.16s ease",
+                        "&:hover": {
+                          backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.06)" : "rgba(0, 0, 0, 0.04)",
+                        },
+                      }}
+                    >
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+                        <FlightTakeoffIcon sx={{ fontSize: 16, color: mode === "dark" ? "#ffffff" : "#000000" }} />
+                        <Typography variant="body2" sx={{ fontWeight: 700, fontSize: "0.78rem" }} noWrap>
+                          {(selectedTripObj ? getResolvedTripTitle(selectedTripObj) : null) || (note.tripTitle && note.tripTitle !== "Trip" ? note.tripTitle : "Connected Trip")}
+                        </Typography>
+                      </Box>
+                      <IconButton size="small" sx={{ p: 0.2, color: mode === "dark" ? "#fff" : "#000" }}>
+                        <ExpandMoreIcon sx={{ fontSize: 18 }} />
+                      </IconButton>
+                    </Box>
+                  ) : (
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 1, flexShrink: 0 }}>
+                      {aiDrawerOpen && tripSectionExpanded && (
+                        <Box
+                          onClick={() => setTripSectionExpanded(false)}
+                          sx={{
+                            p: 1,
+                            px: 1.6,
+                            borderRadius: 3.5,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            cursor: "pointer",
+                            backgroundColor: mode === "dark" ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.03)",
+                            border: `1px solid ${mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)"}`,
+                          }}
+                        >
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 0.8 }}>
+                            <FlightTakeoffIcon sx={{ fontSize: 15, color: mode === "dark" ? "#ffffff" : "#000000" }} />
+                            <Typography variant="caption" sx={{ fontWeight: 700, fontSize: "0.75rem" }}>
+                              Collapse Trip
+                            </Typography>
+                          </Box>
+                          <ExpandLessIcon sx={{ fontSize: 17 }} />
+                        </Box>
+                      )}
+                      <Box
+                        sx={{
+                          p: 1.5,
+                          borderRadius: 6,
+                          backgroundColor: mode === "dark" ? "#0c0c0c" : "#f8f9fa",
+                          backdropFilter: "blur(20px)",
+                          border: `1px solid ${
+                            mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.08)"
+                          }`,
+                          boxShadow: "none",
+                        }}
+                      >
+                        {(() => {
+                          const displayTripTitle = (selectedTripObj ? getResolvedTripTitle(selectedTripObj) : null) || (note.tripTitle && note.tripTitle !== "Trip" ? note.tripTitle : "Connected Trip");
+                          const tripIconUrl = selectedTripObj?.iconDataUri || selectedTripObj?.iconURL || selectedTripObj?.photoURL || selectedTripObj?.coverImage || "";
+                          const tripSubtitle = selectedTripObj?.from && selectedTripObj?.to
+                            ? `${selectedTripObj.from} → ${selectedTripObj.to}`
+                            : (selectedTripObj?.destination || (selectedTripObj?.startDate ? `Starts: ${selectedTripObj.startDate}` : "Trip Connected & Synced"));
+
+                          return (
+                            <>
+                              <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
+                                <Box sx={{ display: "flex", alignItems: "center", gap: 1.2, minWidth: 0 }}>
+                                  <Avatar
+                                    src={tripIconUrl}
+                                    alt={displayTripTitle}
+                                    sx={{
+                                      width: 36,
+                                      height: 36,
+                                      borderRadius: 2.5,
+                                      bgcolor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)",
+                                      color: mode === "dark" ? "#ffffff" : "#000000",
+                                      border: `0px solid ${mode === "dark" ? "rgba(255, 255, 255, 0.15)" : "rgba(0, 0, 0, 0.12)"}`,
+                                      flexShrink: 0,
+                                      fontWeight: 700,
+                                    }}
+                                  >
+                                    <FlightTakeoffIcon sx={{ fontSize: 18 }} />
+                                  </Avatar>
+                                  <Box sx={{ minWidth: 0 }}>
+                                    <Typography variant="subtitle2" fontWeight={800} noWrap sx={{ fontSize: "0.88rem", letterSpacing: "-0.01em", color: mode === "dark" ? "#fff" : "#000" }}>
+                                      {displayTripTitle}
+                                    </Typography>
+                                    <Typography variant="caption" sx={{ fontSize: "0.68rem", opacity: 0.65, display: "block" }} noWrap>
+                                      {tripSubtitle}
+                                    </Typography>
+                                  </Box>
+                                </Box>
+                              </Box>
+
+                              {/* Live Trip Stats Badges (Monolithic B/W) */}
+                              <Box sx={{ display: "flex", gap: 0.6, flexWrap: "wrap", my: 1 }}>
+                                <Chip
+                                  size="small"
+                                  icon={<ChecklistRtlRoundedIcon sx={{ fontSize: "13px !important", color: "inherit" }} />}
+                                  label={`${tripChecklist.length} tasks`}
+                                  sx={{
+                                    height: 22,
+                                    fontSize: "0.68rem",
+                                    fontWeight: 700,
+                                    borderRadius: 6,
+                                    bgcolor: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                                    color: mode === "dark" ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.8)",
+                                    border: `0px solid ${mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)"}`,
+                                  }}
+                                />
+                                <Chip
+                                  size="small"
+                                  icon={<TimelineRoundedIcon sx={{ fontSize: "13px !important", color: "inherit" }} />}
+                                  label={`${tripTimeline.length} events`}
+                                  sx={{
+                                    height: 22,
+                                    fontSize: "0.68rem",
+                                    fontWeight: 700,
+                                    borderRadius: 6,
+                                    bgcolor: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                                    color: mode === "dark" ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.8)",
+                                    border: `0px solid ${mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)"}`,
+                                  }}
+                                />
+                                <Chip
+                                  size="small"
+                                  icon={<AccountBalanceWalletOutlinedIcon sx={{ fontSize: "13px !important", color: "inherit" }} />}
+                                  label={
+                                    tripBudget?.expenses?.length
+                                      ? `₹${(tripBudget.expenses || []).reduce((s, e) => s + (Number(e.amount) || 0), 0).toLocaleString()}`
+                                      : "₹0 spent"
+                                  }
+                                  sx={{
+                                    height: 22,
+                                    fontSize: "0.68rem",
+                                    fontWeight: 700,
+                                    px: 0.4,
+                                    borderRadius: 6,
+                                    bgcolor: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                                    color: mode === "dark" ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.8)",
+                                    border: `0px solid ${mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)"}`,
+                                  }}
+                                />
+                              </Box>
+
+                              {/* Quick Actions (Monolithic B/W with High Contrast) */}
+                              <Box sx={{ display: "flex", flexDirection: "row", gap: 1, mt: 1.5, pt: 1.2, borderTop: mode === "dark" ? "1px solid rgba(255,255,255,0.08)" : "1px solid rgba(0,0,0,0.06)" }}>
+                                <Button
+                                  fullWidth
+                                  size="small"
+                                  variant="outlined"
+                                  onClick={() => navigate(`/trips/${note.tripId}`)}
+                                  endIcon={<OpenInNewIcon sx={{ fontSize: 13 }} />}
+                                  sx={{
+                                    py: 0.5,
+                                    fontSize: "0.72rem",
+                                    fontWeight: 700,
+                                    borderRadius: 4.5,
+                                    textTransform: "none",
+                                    borderColor: "transparent",
+                                    bgcolor: mode === "dark" ? "#ffffff" : "#000000",
+                                    color: mode === "dark" ? "#000000" : "#ffffff",
+                                    boxShadow: "none",
+                                    "&:hover": {
+                                      bgcolor: mode === "dark" ? "#d3d3d3" : "#292929",
+                                      boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
+                                    },
+                                  }}
+                                >
+                                  Open Trip
+                                </Button>
+                                <Button
+                                  fullWidth
+                                  size="small"
+                                  variant="outlined"
+                                  onClick={() => navigate(`/notes/${note.id}/workspace`)}
+                                  startIcon={<EditIcon sx={{ fontSize: 13 }} />}
+                                  sx={{
+                                    py: 0.5,
+                                    fontSize: "0.72rem",
+                                    fontWeight: 700,
+                                    borderRadius: 4.5,
+                                    textTransform: "none",
+                                    bgcolor: mode === "dark" ? "rgba(255, 255, 255, 0.06)" : "rgba(0, 0, 0, 0.07)",
+                                    color: mode === "dark" ? "#ffffff" : "#000000",
+                                    borderColor: "transparent",
+                                    "&:hover": {
+                                      bgcolor: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                                    },
+                                  }}
+                                >
+                                  Edit Note
+                                </Button>
+                              </Box>
+                            </>
+                          );
+                        })()}
+                      </Box>
+                    </Box>
+                  )
+                ) : null}
+
+                {/* ── 2. Table of Contents Section (Collapsible Accordion when AI is open) ── */}
+                {aiDrawerOpen && !tocSectionExpanded ? (
+                  <Box
+                    onClick={() => setTocSectionExpanded(true)}
+                    sx={{
+                      p: 1.2,
+                      px: 1.6,
+                      borderRadius: 4.5,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      cursor: "pointer",
+                      flexShrink: 0,
+                      backgroundColor: mode === "dark" ? "#0c0c0c" : "#f8f9fa",
+                      border: `1px solid ${mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)"}`,
+                      transition: "all 0.16s ease",
+                      "&:hover": {
+                        backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.06)" : "rgba(0, 0, 0, 0.04)",
+                      },
+                    }}
+                  >
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+                      <FormatListBulletedIcon sx={{ fontSize: 16, color: mode === "dark" ? "#ffffff" : "#000000" }} />
+                      <Typography variant="body2" sx={{ fontWeight: 700, fontSize: "0.78rem" }} noWrap>
+                        Outline ({outline.length})
+                      </Typography>
+                    </Box>
+                    <IconButton size="small" sx={{ p: 0.2, color: mode === "dark" ? "#fff" : "#000" }}>
+                      <ExpandMoreIcon sx={{ fontSize: 18 }} />
+                    </IconButton>
+                  </Box>
+                ) : (
+                  <Box sx={{ display: "flex", flexDirection: "column", gap: 1, flexShrink: 0 }}>
+                    {aiDrawerOpen && tocSectionExpanded && (
+                      <Box
+                        onClick={() => setTocSectionExpanded(false)}
+                        sx={{
+                          p: 1,
+                          px: 1.6,
+                          borderRadius: 3.5,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          cursor: "pointer",
+                          backgroundColor: mode === "dark" ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.03)",
+                          border: `1px solid ${mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)"}`,
+                        }}
+                      >
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 0.8 }}>
+                          <FormatListBulletedIcon sx={{ fontSize: 15, color: mode === "dark" ? "#ffffff" : "#000000" }} />
+                          <Typography variant="caption" sx={{ fontWeight: 700, fontSize: "0.75rem" }}>
+                            Collapse Outline
+                          </Typography>
+                        </Box>
+                        <ExpandLessIcon sx={{ fontSize: 17 }} />
+                      </Box>
+                    )}
+                    <NoteTableOfContents
+                      outline={outline}
+                      isDark={mode === "dark"}
+                      onSelectHeading={handleScrollToHeading}
+                    />
+                  </Box>
+                )}
+
+                {/* ── 3. AI Assistant Section (Full Height In-Pane Chat or Open Button) ── */}
+                {aiDrawerOpen ? (
+                  <Box
+                    sx={{
+                      flex: 1,
+                      minHeight: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      borderRadius: 6,
+                      backgroundColor: mode === "dark" ? "#0c0c0c" : "#f8f9fa",
+                      border: `1px solid ${mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)"}`,
+                      p: 1.5,
+                      gap: 1.2,
+                      overflow: "hidden",
+                    }}
+                  >
+                    {/* AI Section Header */}
+                    <Box
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        pb: 1,
+                        borderBottom: `1px solid ${mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)"}`,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.8 }}>
+                        <AutoAwesomeIcon sx={{ fontSize: 16, color: mode === "dark" ? "#ffffff" : "#000000" }} />
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            fontWeight: 800,
+                            fontSize: "0.82rem",
+                            color: mode === "dark" ? "#ffffff" : "#000000",
+                          }}
+                        >
+                          AI Assistant
+                        </Typography>
+                      </Box>
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                        {/* Model Selector with Usage Limits */}
+                        <FormControl size="small" variant="outlined">
+                          <Select
+                            value={aiModel}
+                            onChange={(e) => setAiModel(e.target.value)}
+                            sx={{
+                              borderRadius: 3.5,
+                              fontSize: "0.72rem",
+                              fontWeight: 700,
+                              height: 28,
+                              bgcolor: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                              color: mode === "dark" ? "#ffffff" : "#000000",
+                              "& .MuiSelect-select": { py: 0.2, px: 0.8 },
+                            }}
+                            renderValue={(val) => {
+                              const limit = getModelLimitString(val);
+                              return (
+                                <Box sx={{ display: "flex", alignItems: "center", gap: 0.6 }}>
+                                  <span style={{ maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                    {val.split("/").pop()}
+                                  </span>
+                                  <span style={{ fontSize: "0.64rem", opacity: 0.6 }}>
+                                    ({limit})
+                                  </span>
+                                </Box>
+                              );
+                            }}
+                          >
+                            {availableModels.map((m) => {
+                              const limit = getModelLimitString(m);
+                              return (
+                                <MenuItem key={m} value={m} sx={{ fontSize: "0.75rem", py: 0.8, display: "flex", justifyContent: "space-between", gap: 1.5 }}>
+                                  <span style={{ fontWeight: 600 }}>{m}</span>
+                                  <span style={{ fontSize: "0.68rem", opacity: 0.6, backgroundColor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)", padding: "2px 6px", borderRadius: 4 }}>
+                                    {limit}
+                                  </span>
+                                </MenuItem>
+                              );
+                            })}
+                          </Select>
+                        </FormControl>
+                        <IconButton
+                          size="small"
+                          onClick={() => setAiDrawerOpen(false)}
+                          sx={{ p: 0.4, color: mode === "dark" ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.6)" }}
+                        >
+                          <CloseIcon sx={{ fontSize: 16 }} />
+                        </IconButton>
+                      </Box>
+                    </Box>
+
+                    {/* Chat Messages */}
+                    <Box
+                      sx={{
+                        flex: 1,
+                        minHeight: 0,
+                        overflowY: "auto",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 1.2,
+                        pr: 0.5,
+                      }}
+                    >
+                      {aiChatMessages.length === 0 ? (
+                        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.2, my: "auto", textAlign: "center", px: 0.5 }}>
+                          <Typography
+                            variant="caption"
+                            sx={{
+                              color: mode === "dark" ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.45)",
+                              fontStyle: "italic",
+                              fontSize: "0.75rem",
+                              display: "block",
+                            }}
+                          >
+                            Ask AI to edit, summarize, or enhance your notes.
+                          </Typography>
+                          <Box sx={{ display: "flex", flexDirection: "column", gap: 0.6 }}>
+                            {PROMPT_SUGGESTIONS.slice(0, 4).map((sugg, idx) => (
+                              <Chip
+                                key={idx}
+                                label={sugg}
+                                size="small"
+                                onClick={() => handleExecuteAiPrompt(sugg)}
+                                sx={{
+                                  justifyContent: "flex-start",
+                                  height: "auto",
+                                  py: 0.6,
+                                  px: 0.8,
+                                  borderRadius: 3,
+                                  fontSize: "0.72rem",
+                                  fontWeight: 600,
+                                  bgcolor: mode === "dark" ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.03)",
+                                  border: `1px solid ${mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)"}`,
+                                  color: mode === "dark" ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.8)",
+                                  "& .MuiChip-label": { whiteSpace: "normal", textAlign: "left" },
+                                  "&:hover": {
+                                    bgcolor: mode === "dark" ? "rgba(255,255,255,0.09)" : "rgba(0,0,0,0.06)",
+                                  },
+                                }}
+                              />
+                            ))}
+                          </Box>
+                        </Box>
+                      ) : (
+                        aiChatMessages.map((msg) => (
+                          <Box
+                            key={msg.id}
+                            sx={{
+                              alignSelf: msg.role === "user" ? "flex-end" : "flex-start",
+                              maxWidth: "92%",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: 0.5,
+                            }}
+                          >
+                            <Box
+                              sx={{
+                                p: 1.2,
+                                borderRadius: msg.role === "user" ? "14px 14px 4px 14px" : "14px 14px 14px 4px",
+                                bgcolor:
+                                  msg.role === "user"
+                                    ? mode === "dark"
+                                      ? "#ffffff"
+                                      : "#000000"
+                                    : mode === "dark"
+                                      ? "rgba(255,255,255,0.06)"
+                                      : "rgba(0,0,0,0.04)",
+                                color:
+                                  msg.role === "user"
+                                    ? mode === "dark"
+                                      ? "#000000"
+                                      : "#ffffff"
+                                    : mode === "dark"
+                                      ? "#ffffff"
+                                      : "#000000",
+                                border:
+                                  msg.role === "user"
+                                    ? "none"
+                                    : `1px solid ${mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)"}`,
+                                fontSize: "0.78rem",
+                                lineHeight: 1.5,
+                                wordBreak: "break-word",
+                              }}
+                            >
+                              {msg.role === "user" ? (
+                                <Typography variant="body2" sx={{ fontSize: "0.78rem", fontWeight: 600 }}>
+                                  {msg.content}
+                                </Typography>
+                              ) : (
+                                <Box sx={{ fontSize: "0.78rem" }}>
+                                  <BunkMarkdownRenderer content={msg.content} mode={mode} compact />
+                                </Box>
+                              )}
+                            </Box>
+
+                            {/* Assistant message action controls */}
+                            {msg.role === "assistant" && !msg.isError && (
+                              <Box sx={{ display: "flex", alignItems: "center", gap: 0.8, pl: 0.5 }}>
+                                {msg.isDirectUpdate ? (
+                                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.8 }}>
+                                    <Chip
+                                      size="small"
+                                      icon={<CheckIcon sx={{ fontSize: "12px !important", color: "#10b981" }} />}
+                                      label="Note updated directly"
+                                      sx={{
+                                        height: 22,
+                                        fontSize: "0.68rem",
+                                        fontWeight: 600,
+                                        bgcolor: "transparent",
+                                        color: "#10b981",
+                                      }}
+                                    />
+                                    {!msg.undone && (
+                                      <Button
+                                        size="small"
+                                        startIcon={<UndoIcon sx={{ fontSize: 13 }} />}
+                                        onClick={() => handleUndoAiUpdate(msg.prevContent, msg.id)}
+                                        sx={{
+                                          fontSize: "0.68rem",
+                                          py: 0.2,
+                                          px: 0.8,
+                                          borderRadius: 2,
+                                          textTransform: "none",
+                                          color: mode === "dark" ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.7)",
+                                        }}
+                                      >
+                                        Undo
+                                      </Button>
+                                    )}
+                                  </Box>
+                                ) : (
+                                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.6 }}>
+                                    <Button
+                                      size="small"
+                                      variant="outlined"
+                                      disabled={msg.inserted}
+                                      onClick={() => handleInsertAiMessage(msg.id, msg.content)}
+                                      sx={{
+                                        borderRadius: 3,
+                                        fontSize: "0.7rem",
+                                        fontWeight: 700,
+                                        textTransform: "none",
+                                        py: 0.3,
+                                        px: 1,
+                                        borderColor: mode === "dark" ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.2)",
+                                        color: mode === "dark" ? "#ffffff" : "#000000",
+                                        "&:hover": {
+                                          bgcolor: mode === "dark" ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.06)",
+                                        },
+                                      }}
+                                    >
+                                      {msg.inserted ? "✓ Added to note" : "+ Insert into note"}
+                                    </Button>
+                                  </Box>
+                                )}
+                              </Box>
+                            )}
+                          </Box>
+                        ))
+                      )}
+                      <div ref={chatMessagesEndRef} />
+                    </Box>
+
+                    {/* Chat Input (Optimized & Ergonomic - Zero Re-render Lag) */}
+                    <Box sx={{ pt: 0.8, borderTop: `1px solid ${mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)"}`, flexShrink: 0 }}>
+                      <AiChatInput
+                        onSend={handleExecuteAiPrompt}
+                        isGenerating={isGenerating}
+                        isDark={mode === "dark"}
+                        externalPrompt={aiPrompt}
+                        onClearExternalPrompt={() => setAiPrompt("")}
+                        placeholder="Ask AI or instruct an edit..."
+                      />
+                    </Box>
+                  </Box>
+                ) : (
+                  /* Open AI Assistant Button Card when collapsed */
+                  <Box
+                    onClick={() => setAiDrawerOpen(true)}
+                    sx={{
+                      p: 1.5,
+                      borderRadius: 4.5,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      cursor: "pointer",
+                      flexShrink: 0,
+                      backgroundColor: mode === "dark" ? "#0c0c0c" : "#f8f9fa",
+                      border: `1px solid ${mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)"}`,
+                      transition: "all 0.16s ease",
+                      "&:hover": {
+                        backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.06)" : "rgba(0, 0, 0, 0.04)",
+                        transform: "translateY(-1px)",
+                      },
+                    }}
+                  >
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <AutoAwesomeIcon sx={{ fontSize: 17, color: mode === "dark" ? "#ffffff" : "#000000" }} />
+                      <Typography variant="body2" sx={{ fontWeight: 700, fontSize: "0.8rem", color: mode === "dark" ? "#fff" : "#000" }}>
+                        Open AI Assistant
+                      </Typography>
+                    </Box>
+                    <Typography variant="caption" sx={{ opacity: 0.6, fontSize: "0.7rem", fontWeight: 600 }}>
+                      Ask AI ↵
+                    </Typography>
+                  </Box>
+                )}
               </Box>
             </Box>
           ) : (
@@ -1337,6 +2259,26 @@ const NoteDetail = () => {
                 </Box>
               )}
 
+              {/* Linked Trip Badge on Mobile */}
+              {note.tripTitle && (
+                <Box sx={{ width: "100%", mb: 2, ml: 0.2 }}>
+                  <Chip
+                    icon={<FlightTakeoffIcon sx={{ fontSize: "14px !important" }} />}
+                    label={`Trip: ${note.tripTitle}`}
+                    onClick={() => note.tripId && navigate(`/trips/${note.tripId}`)}
+                    clickable
+                    color="primary"
+                    variant="outlined"
+                    sx={{
+                      fontSize: "0.76rem",
+                      fontWeight: 700,
+                      borderRadius: 8,
+                      height: 28,
+                    }}
+                  />
+                </Box>
+              )}
+
               {/* Label Chips */}
               {note.labels && note.labels.length > 0 && (
                 <Box sx={{ width: "100%", mb: 3, ml: 0.2 }}>
@@ -1366,10 +2308,14 @@ const NoteDetail = () => {
                 </Box>
               )}
 
-              <Box sx={{ pb: 10 }}>
-                <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
-                  {note.content || "*No content saved on this note*"}
-                </ReactMarkdown>
+              <Box sx={{ pb: 10, userSelect: "text" }}>
+                <BunkMarkdownRenderer
+                  content={note.content}
+                  mode={mode}
+                  dynamicFont={dynamicFontFamily}
+                  onToggleTask={handleToggleTaskDetail}
+                  onUpdateContent={handleUpdateContentDetail}
+                />
               </Box>
 
               {/* Core Action Command Dock */}
@@ -1386,15 +2332,18 @@ const NoteDetail = () => {
                 onInfo={() => setDetailsDrawerOpen(true)}
                 onDelete={() => setDeleteDialogOpen(true)}
                 onAiAssistant={() => setAiDrawerOpen(true)}
+                onExport={(e) => setExportMenuAnchor(e.currentTarget)}
+                onOutline={() => setOutlineDrawerOpen(true)}
+                hasOutline={outline.length > 0}
               />
             </>
           )}
 
-          {/* AI WRITING ASSISTANT DRAWER */}
+          {/* AI WRITING ASSISTANT DRAWER (Mobile Only) */}
           {isDevBeta && (
             <SwipeableDrawer
               anchor="bottom"
-              open={aiDrawerOpen}
+              open={!isDesktop && aiDrawerOpen}
               onClose={() => setAiDrawerOpen(false)}
               onOpen={() => {}}
               disableSwipeToOpen
@@ -1402,9 +2351,9 @@ const NoteDetail = () => {
               PaperProps={{
                 sx: {
                   borderRadius: 8,
-                  p: 4,
+                  p: 3,
                   pt: 2,
-                  minHeight: "45vh",
+                  minHeight: "55vh",
                   maxHeight: "85vh",
                   background: mode === "dark" ? "rgba(20,20,20,0.85)" : "rgba(255,255,255,0.85)",
                   backdropFilter: "blur(20px)",
@@ -1415,13 +2364,15 @@ const NoteDetail = () => {
                       : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0, 0, 0, 0.1)`,
                   mx: "auto",
                   m: 2,
+                  display: "flex",
+                  flexDirection: "column",
                 },
               }}
               ModalProps={{
                 BackdropProps: { sx: { backdropFilter: "blur(10px)", backgroundColor: "rgba(0,0,0,0.2)" } },
               }}
             >
-              <Box sx={{ display: "flex", justifyContent: "center", pb: 2 }}>
+              <Box sx={{ display: "flex", justifyContent: "center", pb: 1.5 }}>
                 <Box
                   sx={{
                     width: 60,
@@ -1433,100 +2384,227 @@ const NoteDetail = () => {
                 />
               </Box>
 
-              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5, flexShrink: 0 }}>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                  <AutoAwesomeIcon color="primary" />
-                  <Typography variant="h6" fontWeight={700}>
-                    AI Note Assistant
+                  <AutoAwesomeIcon sx={{ fontSize: 18 }} />
+                  <Typography variant="subtitle1" fontWeight={700}>
+                    AI Assistant
                   </Typography>
                 </Box>
 
-                {/* Model Selector Dropdown */}
+                {/* Model Selector Dropdown with limits */}
                 {availableModels.length > 0 && (
                   <FormControl size="small" variant="outlined">
                     <Select
                       value={aiModel}
                       onChange={(e) => setAiModel(e.target.value)}
                       sx={{
-                        borderRadius: 4,
-                        fontSize: "0.8rem",
+                        borderRadius: 3.5,
+                        fontSize: "0.75rem",
                         fontWeight: 600,
-                        height: 32,
+                        height: 30,
+                      }}
+                      renderValue={(val) => {
+                        const limit = getModelLimitString(val);
+                        return (
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 0.6 }}>
+                            <span>{val.split("/").pop()}</span>
+                            <span style={{ fontSize: "0.64rem", opacity: 0.6 }}>
+                              ({limit})
+                            </span>
+                          </Box>
+                        );
                       }}
                     >
-                      {availableModels.map((m) => (
-                        <MenuItem key={m} value={m}>
-                          {m}
-                        </MenuItem>
-                      ))}
+                      {availableModels.map((m) => {
+                        const limit = getModelLimitString(m);
+                        return (
+                          <MenuItem key={m} value={m} sx={{ fontSize: "0.76rem", py: 0.8, display: "flex", justifyContent: "space-between", gap: 1.5 }}>
+                            <span style={{ fontWeight: 600 }}>{m}</span>
+                            <span style={{ fontSize: "0.68rem", opacity: 0.6, backgroundColor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)", padding: "2px 6px", borderRadius: 4 }}>
+                              {limit}
+                            </span>
+                          </MenuItem>
+                        );
+                      })}
                     </Select>
                   </FormControl>
                 )}
               </Box>
 
-              {/* Prompt Suggestions */}
-              <Typography variant="caption" fontWeight={600} color="text.secondary" mb={1}>
-                Prompt Suggestions (Tap to fill prompt)
-              </Typography>
-              <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mb: 3, maxHeight: 120, overflowY: "auto" }}>
-                {PROMPT_SUGGESTIONS.map((suggestion, idx) => (
-                  <Chip
-                    key={idx}
-                    label={suggestion}
-                    onClick={() => handleSelectSuggestion(suggestion)}
-                    variant="outlined"
-                    size="small"
-                    sx={{
-                      borderRadius: 4,
-                      fontWeight: 500,
-                      cursor: "pointer",
-                      background: mode === "dark" ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.03)",
-                      "&:hover": {
-                        background: mode === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
-                      },
-                    }}
-                  />
-                ))}
+              {/* Chat Messages */}
+              <Box
+                sx={{
+                  flex: 1,
+                  minHeight: 0,
+                  overflowY: "auto",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 1.2,
+                  mb: 1.5,
+                  pr: 0.5,
+                }}
+              >
+                {aiChatMessages.length === 0 ? (
+                  <Box sx={{ display: "flex", flexDirection: "column", gap: 1.2, my: "auto", textAlign: "center", px: 0.5 }}>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: mode === "dark" ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.45)",
+                        fontStyle: "italic",
+                        fontSize: "0.75rem",
+                        display: "block",
+                      }}
+                    >
+                      Ask AI to edit, summarize, or enhance your notes.
+                    </Typography>
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.6 }}>
+                      {PROMPT_SUGGESTIONS.slice(0, 4).map((sugg, idx) => (
+                        <Chip
+                          key={idx}
+                          label={sugg}
+                          size="small"
+                          onClick={() => handleExecuteAiPrompt(sugg)}
+                          sx={{
+                            justifyContent: "flex-start",
+                            height: "auto",
+                            py: 0.6,
+                            px: 0.8,
+                            borderRadius: 3,
+                            fontSize: "0.72rem",
+                            fontWeight: 600,
+                            bgcolor: mode === "dark" ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.03)",
+                            border: `1px solid ${mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)"}`,
+                            color: mode === "dark" ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.8)",
+                            "& .MuiChip-label": { whiteSpace: "normal", textAlign: "left" },
+                          }}
+                        />
+                      ))}
+                    </Box>
+                  </Box>
+                ) : (
+                  aiChatMessages.map((msg) => (
+                    <Box
+                      key={msg.id}
+                      sx={{
+                        alignSelf: msg.role === "user" ? "flex-end" : "flex-start",
+                        maxWidth: "92%",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 0.5,
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          p: 1.2,
+                          borderRadius: msg.role === "user" ? "14px 14px 4px 14px" : "14px 14px 14px 4px",
+                          bgcolor:
+                            msg.role === "user"
+                              ? mode === "dark"
+                                ? "#ffffff"
+                                : "#000000"
+                              : mode === "dark"
+                                ? "rgba(255,255,255,0.06)"
+                                : "rgba(0,0,0,0.04)",
+                          color:
+                            msg.role === "user"
+                              ? mode === "dark"
+                                ? "#000000"
+                                : "#ffffff"
+                              : mode === "dark"
+                                ? "#ffffff"
+                                : "#000000",
+                          border:
+                            msg.role === "user"
+                              ? "none"
+                              : `1px solid ${mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)"}`,
+                          fontSize: "0.78rem",
+                          lineHeight: 1.5,
+                          wordBreak: "break-word",
+                        }}
+                      >
+                        {msg.role === "user" ? (
+                          <Typography variant="body2" sx={{ fontSize: "0.78rem", fontWeight: 600 }}>
+                            {msg.content}
+                          </Typography>
+                        ) : (
+                          <Box sx={{ fontSize: "0.78rem" }}>
+                            <BunkMarkdownRenderer content={msg.content} mode={mode} compact />
+                          </Box>
+                        )}
+                      </Box>
+
+                      {msg.role === "assistant" && !msg.isError && (
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 0.8, pl: 0.5 }}>
+                          {msg.isDirectUpdate ? (
+                            <Box sx={{ display: "flex", alignItems: "center", gap: 0.8 }}>
+                              <Chip
+                                size="small"
+                                icon={<CheckIcon sx={{ fontSize: "12px !important", color: "#10b981" }} />}
+                                label="Note updated directly"
+                                sx={{
+                                  height: 22,
+                                  fontSize: "0.68rem",
+                                  fontWeight: 600,
+                                  bgcolor: "transparent",
+                                  color: "#10b981",
+                                }}
+                              />
+                              {!msg.undone && (
+                                <Button
+                                  size="small"
+                                  startIcon={<UndoIcon sx={{ fontSize: 13 }} />}
+                                  onClick={() => handleUndoAiUpdate(msg.prevContent, msg.id)}
+                                  sx={{
+                                    fontSize: "0.68rem",
+                                    py: 0.2,
+                                    px: 0.8,
+                                    borderRadius: 2,
+                                    textTransform: "none",
+                                    color: mode === "dark" ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.7)",
+                                  }}
+                                >
+                                  Undo
+                                </Button>
+                              )}
+                            </Box>
+                          ) : (
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              disabled={msg.inserted}
+                              onClick={() => handleInsertAiMessage(msg.id, msg.content)}
+                              sx={{
+                                borderRadius: 3,
+                                fontSize: "0.7rem",
+                                fontWeight: 700,
+                                textTransform: "none",
+                                py: 0.3,
+                                px: 1,
+                                borderColor: mode === "dark" ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.2)",
+                                color: mode === "dark" ? "#ffffff" : "#000000",
+                              }}
+                            >
+                              {msg.inserted ? "✓ Added to note" : "+ Insert into note"}
+                            </Button>
+                          )}
+                        </Box>
+                      )}
+                    </Box>
+                  ))
+                )}
               </Box>
 
-              <Divider sx={{ mb: 2 }} />
-
-              {/* Prompt Textfield & Execute Button */}
-              <Box sx={{ display: "flex", gap: 1, alignItems: "flex-end" }}>
-                <TextField
-                  placeholder="Ask AI to expand, summarize, or rewrite notes..."
-                  value={aiPrompt}
-                  onChange={(e) => setAiPrompt(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      handleExecuteAiPrompt();
-                    }
-                  }}
-                  multiline
-                  maxRows={4}
-                  fullWidth
-                  variant="outlined"
-                  sx={{
-                    "& .MuiOutlinedInput-root": {
-                      borderRadius: 4,
-                      backgroundColor: mode === "dark" ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.02)",
-                    },
-                  }}
+              {/* Chat Input (Optimized & Ergonomic) */}
+              <Box sx={{ pt: 1, borderTop: `1px solid ${mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)"}`, flexShrink: 0 }}>
+                <AiChatInput
+                  onSend={handleExecuteAiPrompt}
+                  isGenerating={isGenerating}
+                  isDark={mode === "dark"}
+                  externalPrompt={aiPrompt}
+                  onClearExternalPrompt={() => setAiPrompt("")}
+                  placeholder="Ask AI or instruct an edit..."
                 />
-
-                <IconButton
-                  onClick={handleExecuteAiPrompt}
-                  disabled={isGenerating || !aiPrompt.trim()}
-                  color="primary"
-                  sx={{
-                    p: 1.5,
-                    borderRadius: 4,
-                    background: mode === "dark" ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.05)",
-                  }}
-                >
-                  {isGenerating ? <CircularProgress size={24} color="inherit" /> : <SendIcon />}
-                </IconButton>
               </Box>
             </SwipeableDrawer>
           )}
@@ -2411,6 +3489,146 @@ const NoteDetail = () => {
               </Button>
             </Stack>
           </SwipeableDrawer>
+
+          {/* Table of Contents / Outline Drawer */}
+          <SwipeableDrawer
+            anchor={isDesktop ? "right" : "bottom"}
+            open={outlineDrawerOpen}
+            onClose={() => setOutlineDrawerOpen(false)}
+            onOpen={() => setOutlineDrawerOpen(true)}
+            PaperProps={{
+              sx: {
+                width: isDesktop ? 340 : "auto",
+                maxHeight: isDesktop ? "100vh" : "75vh",
+                borderRadius: isDesktop ? "20px 0 0 20px" : "24px 24px 0 0",
+                p: 3,
+                background: mode === "dark" ? "rgba(18,18,22,0.95)" : "rgba(255,255,255,0.95)",
+                backdropFilter: "blur(20px)",
+                boxShadow: 24,
+              },
+            }}
+          >
+            <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                <MenuOpenIcon color="primary" />
+                <Typography variant="h6" fontWeight={700}>
+                  Table of Contents
+                </Typography>
+              </Box>
+              <IconButton onClick={() => setOutlineDrawerOpen(false)} size="small">
+                <CloseIcon />
+              </IconButton>
+            </Box>
+            {outline.length === 0 ? (
+              <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
+                No headings found in this note.
+              </Typography>
+            ) : (
+              <List dense sx={{ overflowY: "auto", maxHeight: "60vh" }}>
+                {outline.map((item, idx) => (
+                  <ListItemButton
+                    key={idx}
+                    onClick={() => {
+                      setOutlineDrawerOpen(false);
+                      const el = document.getElementById(item.id);
+                      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    sx={{
+                      pl: (item.level - 1) * 2 + 1,
+                      py: 0.8,
+                      borderRadius: 2.5,
+                      mb: 0.5,
+                      "&:hover": {
+                        bgcolor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.05)",
+                      },
+                    }}
+                  >
+                    <ListItemText
+                      primary={item.text}
+                      primaryTypographyProps={{
+                        fontSize: item.level === 1 ? "0.95rem" : "0.85rem",
+                        fontWeight: item.level === 1 ? 700 : 500,
+                        color: mode === "dark" ? "#e2e8f0" : "#1e293b",
+                      }}
+                    />
+                  </ListItemButton>
+                ))}
+              </List>
+            )}
+          </SwipeableDrawer>
+
+          {/* Export Menu */}
+          <Menu
+            anchorEl={exportMenuAnchor}
+            open={Boolean(exportMenuAnchor)}
+            onClose={() => setExportMenuAnchor(null)}
+            PaperProps={{
+              sx: {
+                borderRadius: 4,
+                p: 0.8,
+                minWidth: 220,
+                background: mode === "dark" ? "rgba(25,25,30,0.95)" : "rgba(255,255,255,0.95)",
+                backdropFilter: "blur(20px)",
+                boxShadow: 20,
+              },
+            }}
+          >
+            <MenuItem onClick={handlePrint} sx={{ gap: 1.5, py: 1.2, borderRadius: 2.5 }}>
+              <PrintIcon fontSize="small" sx={{ color: "primary.main" }} />
+              <Typography variant="body2" fontWeight={600}>
+                Print / Save as PDF
+              </Typography>
+            </MenuItem>
+            <MenuItem onClick={handleDownloadMarkdown} sx={{ gap: 1.5, py: 1.2, borderRadius: 2.5 }}>
+              <FileDownloadIcon fontSize="small" sx={{ color: "#10b981" }} />
+              <Typography variant="body2" fontWeight={600}>
+                Download Markdown (.md)
+              </Typography>
+            </MenuItem>
+            <MenuItem onClick={handleCopyMarkdown} sx={{ gap: 1.5, py: 1.2, borderRadius: 2.5 }}>
+              <ContentCopyIcon fontSize="small" sx={{ color: "#3b82f6" }} />
+              <Typography variant="body2" fontWeight={600}>
+                Copy Note Content
+              </Typography>
+            </MenuItem>
+          </Menu>
+
+          {/* Feedback Snackbar */}
+          <Snackbar
+            open={snackbar.open}
+            autoHideDuration={3000}
+            onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
+            anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+          >
+            <Alert
+              onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
+              severity={snackbar.severity}
+              variant="filled"
+              sx={{ width: "100%", borderRadius: 3 }}
+            >
+              {snackbar.message}
+            </Alert>
+          </Snackbar>
+
+          {/* Printable clean PDF formatting styles */}
+          <Box component="style">
+            {`
+              @media print {
+                body {
+                  background: #ffffff !important;
+                  color: #000000 !important;
+                }
+                .no-print, header, nav, .MuiDrawer-root, .MuiModal-root, .MuiIconButton-root, .MuiButtonBase-root, [class*="GlassActionToolbar"], [class*="NotesDesktopSidebar"] {
+                  display: none !important;
+                }
+                #root, main, .MuiBox-root {
+                  box-shadow: none !important;
+                  background: transparent !important;
+                  backdrop-filter: none !important;
+                }
+              }
+            `}
+          </Box>
         </Box>
       </BetaAccessGuard>
     </ThemeProvider>

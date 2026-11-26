@@ -1,10 +1,15 @@
 // src/components/chats_components/ChatNotePreviewCard.jsx
-import React, { useState } from "react";
-import { Box, Typography, Button, Chip, Snackbar, Alert, IconButton } from "@mui/material";
+import React, { useState, useMemo } from "react";
+import { Box, Typography, Button, Chip, Snackbar, Alert, IconButton, Tooltip } from "@mui/material";
 import NoteIcon from "@mui/icons-material/Description";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
 import ShareOutlinedIcon from "@mui/icons-material/ShareOutlined";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import { useNavigate } from "react-router-dom";
 
 const ChatNotePreviewCard = ({ cardData = {}, isDark = true, onShare = null }) => {
@@ -15,6 +20,7 @@ const ChatNotePreviewCard = ({ cardData = {}, isDark = true, onShare = null }) =
   const content = cardData.content || cardData.text || "";
   const tripId = cardData.tripId || "";
   const tripTitle = cardData.tripTitle || cardData.tripName || "";
+  const noteId = cardData.noteId || cardData.id || "";
 
   const handleCopy = (e) => {
     e.stopPropagation();
@@ -30,6 +36,73 @@ const ChatNotePreviewCard = ({ cardData = {}, isDark = true, onShare = null }) =
       navigate(`/trip/${tripId}`);
     }
   };
+
+  const handleGoToNote = () => {
+    if (noteId) {
+      navigate(`/notes/${noteId}`);
+    }
+  };
+
+  const previewMdComponents = useMemo(
+    () => ({
+      p: ({ children }) => (
+        <Typography
+          variant="body2"
+          sx={{
+            fontSize: "0.8rem",
+            lineHeight: 1.45,
+            mb: 0.5,
+            color: isDark ? "rgba(255,255,255,0.85)" : "rgba(0,0,0,0.85)",
+          }}
+        >
+          {children}
+        </Typography>
+      ),
+      h1: ({ children }) => (
+        <Typography variant="subtitle2" sx={{ fontWeight: 800, fontSize: "0.88rem", my: 0.4 }}>
+          {children}
+        </Typography>
+      ),
+      h2: ({ children }) => (
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: "0.84rem", my: 0.3 }}>
+          {children}
+        </Typography>
+      ),
+      h3: ({ children }) => (
+        <Typography variant="caption" sx={{ fontWeight: 700, fontSize: "0.8rem", display: "block" }}>
+          {children}
+        </Typography>
+      ),
+      code: ({ inline, children }) => (
+        <Box
+          component="code"
+          sx={{
+            bgcolor: isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.06)",
+            px: 0.5,
+            py: 0.2,
+            borderRadius: 1,
+            fontSize: "0.76rem",
+            fontFamily: "monospace",
+          }}
+        >
+          {children}
+        </Box>
+      ),
+      li: ({ children }) => (
+        <Typography
+          component="li"
+          sx={{
+            fontSize: "0.78rem",
+            lineHeight: 1.4,
+            color: isDark ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.8)",
+          }}
+        >
+          {children}
+        </Typography>
+      ),
+    }),
+    [isDark]
+  );
 
   return (
     <>
@@ -48,6 +121,7 @@ const ChatNotePreviewCard = ({ cardData = {}, isDark = true, onShare = null }) =
       >
         {/* Main Note Card Container */}
         <Box
+          onClick={noteId ? handleGoToNote : undefined}
           sx={{
             p: 1.8,
             borderRadius: 6,
@@ -58,6 +132,16 @@ const ChatNotePreviewCard = ({ cardData = {}, isDark = true, onShare = null }) =
             border: `0px solid ${
               isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)"
             }`,
+            cursor: noteId ? "pointer" : "default",
+            transition: "all 0.2s ease",
+            "&:hover": noteId
+              ? {
+                  transform: "translateY(-1px)",
+                  boxShadow: isDark
+                    ? "0 8px 24px rgba(0,0,0,0.4)"
+                    : "0 8px 24px rgba(0,0,0,0.06)",
+                }
+              : undefined,
           }}
         >
           {/* Header */}
@@ -89,22 +173,38 @@ const ChatNotePreviewCard = ({ cardData = {}, isDark = true, onShare = null }) =
               </Typography>
             </Box>
 
-            {tripTitle && (
-              <Chip
-                icon={<FlightTakeoffIcon sx={{ fontSize: 12 }} />}
-                label={tripTitle}
-                size="small"
-                onClick={handleGoToTrip}
-                clickable
-                sx={{
-                  height: 20,
-                  fontSize: "0.64rem",
-                  bgcolor: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
-                  color: isDark ? "#fff" : "#111",
-                  border: "none",
-                }}
-              />
-            )}
+            <Box sx={{ display: "flex", alignItems: "center", gap: 0.6 }}>
+              {tripTitle && (
+                <Chip
+                  icon={<FlightTakeoffIcon sx={{ fontSize: 12 }} />}
+                  label={tripTitle}
+                  size="small"
+                  onClick={handleGoToTrip}
+                  clickable
+                  sx={{
+                    height: 20,
+                    fontSize: "0.64rem",
+                    bgcolor: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.04)",
+                    color: isDark ? "#fff" : "#111",
+                    border: "none",
+                  }}
+                />
+              )}
+              {noteId && (
+                <Tooltip title="Open Full Note">
+                  <IconButton
+                    size="small"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleGoToNote();
+                    }}
+                    sx={{ p: 0.4, color: isDark ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.6)" }}
+                  >
+                    <OpenInNewIcon sx={{ fontSize: 13 }} />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Box>
           </Box>
 
           {/* Note Title */}
@@ -112,7 +212,7 @@ const ChatNotePreviewCard = ({ cardData = {}, isDark = true, onShare = null }) =
             {title}
           </Typography>
 
-          {/* Note Content preview */}
+          {/* Note Content preview with Markdown & Math support */}
           {content && (
             <Box
               sx={{
@@ -120,26 +220,23 @@ const ChatNotePreviewCard = ({ cardData = {}, isDark = true, onShare = null }) =
                 borderRadius: "10px",
                 bgcolor: isDark ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.03)",
                 border: "none",
+                maxHeight: 120,
+                overflowY: "auto",
+                "&::-webkit-scrollbar": { width: 4 },
+                "&::-webkit-scrollbar-thumb": {
+                  backgroundColor: isDark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.15)",
+                  borderRadius: 2,
+                },
+                "& .katex": { fontSize: "0.85em" },
               }}
             >
-              <Typography
-                variant="body2"
-                sx={{
-                  fontSize: "0.8rem",
-                  color: isDark ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.8)",
-                  whiteSpace: "pre-line",
-                  lineHeight: 1.4,
-                  maxHeight: 100,
-                  overflowY: "auto",
-                  "&::-webkit-scrollbar": { width: 4 },
-                  "&::-webkit-scrollbar-thumb": {
-                    backgroundColor: isDark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.15)",
-                    borderRadius: 2,
-                  },
-                }}
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm, remarkMath]}
+                rehypePlugins={[rehypeKatex]}
+                components={previewMdComponents}
               >
                 {content}
-              </Typography>
+              </ReactMarkdown>
             </Box>
           )}
         </Box>

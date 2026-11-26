@@ -5,6 +5,7 @@ import { getToken, onMessage } from 'firebase/messaging';
 import { Box, useMediaQuery, useTheme } from "@mui/material";
 import "./App.css";
 import 'leaflet/dist/leaflet.css';
+import 'katex/dist/katex.min.css';
 
 // Contexts & Hooks
 import { UserProvider, useUser } from './contexts/UserContext';

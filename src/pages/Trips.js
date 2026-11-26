@@ -56,6 +56,7 @@ import {
   CalendarToday,
   PushPin,
   DeleteOutline,
+  StickyNote2Outlined as StickyNote2OutlinedIcon,
 } from "@mui/icons-material";
 import { db, auth } from "../firebase";
 import UniversalShareToChatDialog from "../components/chats_components/UniversalShareToChatDialog";
@@ -2717,6 +2718,16 @@ export default function Trips() {
                 }}>
                   <ListItemIcon><CalendarToday fontSize="small" /></ListItemIcon>
                   Calendar
+                </MenuItem>
+
+                <MenuItem onClick={() => { 
+                  const tTitle = selectedTrip.name || selectedTrip.destination || "Trip";
+                  navigate(`/notes/new/workspace?tripId=${selectedTrip.id}&tripTitle=${encodeURIComponent(tTitle)}&autoImport=all`); 
+                  setDesktopMenuAnchorEl(null); 
+                  setSelectedTrip(null); 
+                }}>
+                  <ListItemIcon><StickyNote2OutlinedIcon fontSize="small" /></ListItemIcon>
+                  Trip Notes & Docs
                 </MenuItem>
 
                 <MenuItem onClick={() => {

@@ -25,6 +25,8 @@ export const FloatingNoteProvider = ({ children }) => {
   const [labels, setLabels] = useState([]);
   const [collaborators, setCollaborators] = useState([]);
   const [fontStyle, setFontStyle] = useState("monospace");
+  const [tripId, setTripId] = useState(null);
+  const [tripTitle, setTripTitle] = useState("");
   const [autoSaveStatus, setAutoSaveStatus] = useState("");
 
   const autoSaveTimerRef = useRef(null);
@@ -35,22 +37,30 @@ export const FloatingNoteProvider = ({ children }) => {
     location.pathname.includes("/workspace") &&
     location.pathname.startsWith("/notes");
 
-  // Keep activeWorkspaceActiveRef in sync
+  // Keep activeWorkspaceActiveRef in sync and close floating editor if navigating to /notes
   useEffect(() => {
     activeWorkspaceActiveRef.current = isWorkspaceRoute;
-  }, [isWorkspaceRoute]);
+    if (location.pathname.startsWith("/notes")) {
+      setIsOpen(false);
+    }
+  }, [isWorkspaceRoute, location.pathname]);
 
-  // Open the floating editor with note data
+  // Open the floating editor with note data (never opens on /notes unless explicitly forced for background preservation)
   const openFloatingNote = useCallback((data = {}) => {
+    if (location.pathname.startsWith("/notes") && !data.force) {
+      return;
+    }
     setNoteId(data.noteId || null);
     setTitle(data.title || data.noteTitle || "");
     setContent(data.content || data.noteContent || "");
     setLabels(data.labels || data.noteLabels || []);
     setCollaborators(data.collaborators || []);
     setFontStyle(data.fontStyle || "monospace");
+    setTripId(data.tripId || null);
+    setTripTitle(data.tripTitle || "");
     setIsOpen(true);
     setIsCollapsed(false);
-  }, []);
+  }, [location.pathname]);
 
   // Close the floating editor
   const closeFloatingNote = useCallback(() => {
@@ -61,6 +71,8 @@ export const FloatingNoteProvider = ({ children }) => {
     setContent("");
     setLabels([]);
     setCollaborators([]);
+    setTripId(null);
+    setTripTitle("");
   }, []);
 
   // Minimize / collapse the floating window into a slim bottom pill
@@ -72,28 +84,21 @@ export const FloatingNoteProvider = ({ children }) => {
   const maximizeToWorkspace = useCallback(() => {
     const targetId = noteId;
     setIsOpen(false);
+    const draftState = {
+      draftTitle: title,
+      draftContent: content,
+      draftLabels: labels,
+      draftCollaborators: collaborators,
+      draftFontStyle: fontStyle,
+      draftTripId: tripId,
+      draftTripTitle: tripTitle,
+    };
     if (targetId) {
-      navigate(`/notes/${targetId}/workspace`, {
-        state: {
-          draftTitle: title,
-          draftContent: content,
-          draftLabels: labels,
-          draftCollaborators: collaborators,
-          draftFontStyle: fontStyle,
-        },
-      });
+      navigate(`/notes/${targetId}/workspace`, { state: draftState });
     } else {
-      navigate("/notes/new/workspace", {
-        state: {
-          draftTitle: title,
-          draftContent: content,
-          draftLabels: labels,
-          draftCollaborators: collaborators,
-          draftFontStyle: fontStyle,
-        },
-      });
+      navigate("/notes/new/workspace", { state: draftState });
     }
-  }, [noteId, title, content, labels, collaborators, fontStyle, navigate]);
+  }, [noteId, title, content, labels, collaborators, fontStyle, tripId, tripTitle, navigate]);
 
   // Update fields from floating editor
   const updateNoteFields = useCallback((fields) => {
@@ -102,6 +107,8 @@ export const FloatingNoteProvider = ({ children }) => {
     if (fields.labels !== undefined) setLabels(fields.labels);
     if (fields.collaborators !== undefined) setCollaborators(fields.collaborators);
     if (fields.fontStyle !== undefined) setFontStyle(fields.fontStyle);
+    if (fields.tripId !== undefined) setTripId(fields.tripId);
+    if (fields.tripTitle !== undefined) setTripTitle(fields.tripTitle);
   }, []);
 
   // Auto-save debouncer for floating editor
@@ -119,23 +126,25 @@ export const FloatingNoteProvider = ({ children }) => {
 
       try {
         setAutoSaveStatus("saving");
+        const docData = {
+          title: finalTitle,
+          content: finalContent,
+          sharedWith: collaborators,
+          labels: labels,
+          fontStyle: fontStyle,
+        };
+        if (tripId) {
+          docData.tripId = tripId;
+          docData.tripTitle = tripTitle;
+        }
+
         if (noteId) {
-          await updateDoc(doc(db, "notes", noteId), {
-            title: finalTitle,
-            content: finalContent,
-            sharedWith: collaborators,
-            labels: labels,
-            fontStyle: fontStyle,
-          });
+          await updateDoc(doc(db, "notes", noteId), docData);
         } else {
           const docRef = await addDoc(collection(db, "notes"), {
-            title: finalTitle,
-            content: finalContent,
+            ...docData,
             owners: [currentUser.uid],
-            sharedWith: collaborators,
-            labels: labels,
             pinned: false,
-            fontStyle: fontStyle,
             createdAt: serverTimestamp(),
           });
           setNoteId(docRef.id);
@@ -151,7 +160,7 @@ export const FloatingNoteProvider = ({ children }) => {
     return () => {
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     };
-  }, [title, content, noteId, labels, collaborators, fontStyle, isOpen]);
+  }, [title, content, noteId, labels, collaborators, fontStyle, tripId, tripTitle, isOpen]);
 
   const value = {
     isOpen: isOpen && !isWorkspaceRoute, // Hide floating window if user is actively in full workspace route
@@ -162,6 +171,8 @@ export const FloatingNoteProvider = ({ children }) => {
     labels,
     collaborators,
     fontStyle,
+    tripId,
+    tripTitle,
     autoSaveStatus,
     openFloatingNote,
     closeFloatingNote,

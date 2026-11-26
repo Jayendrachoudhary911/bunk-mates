@@ -219,7 +219,7 @@ const DesktopWorkspace = ({ children }) => {
           </DesktopPanel>
         )}
       </Box>
-      {!isAuthRoute && isDesktop && <FloatingNoteEditor />}
+      {!isAuthRoute && !location.pathname.startsWith("/notes") && isDesktop && <FloatingNoteEditor />}
     </Box>
   );
 };

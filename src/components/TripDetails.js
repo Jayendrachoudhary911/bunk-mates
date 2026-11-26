@@ -40,7 +40,8 @@ import {
     Search as SearchIcon,
     Hotel as HotelIcon,
     Restaurant as RestaurantIcon,
-    Place as PlaceIcon
+    Place as PlaceIcon,
+    StickyNote2Outlined as StickyNote2OutlinedIcon
 } from "@mui/icons-material";
 
 import { useParams, useNavigate } from "react-router-dom";
@@ -79,6 +80,7 @@ import TimelineAllDrawer from "./trips_components/TimelineAllDrawer";
 import RouteMap from "./trips_components/RouteMap";
 import MembersSection from "./trips_components/MembersSection";
 import BudgetExpensesSection from "./trips_components/BudgetExpensesSection";
+import TripResourcesVault from "./trips_components/TripResourcesVault";
 
 const getCurrentDate = () => {
     const now = new Date();
@@ -149,6 +151,8 @@ export default function TripDetails() {
     const [tripLinks, setTripLinks] = useState([]);
     const [newLink, setNewLink] = useState({ title: "", url: "" });
     const [linkDrawerOpen, setLinkDrawerOpen] = useState(false);
+    const [tripNotes, setTripNotes] = useState([]);
+    const [docFilter, setDocFilter] = useState("all"); // "all" | "mine" | "shared"
     const [editingExpense, setEditingExpense] = useState(null);
 
     const { mode, setMode, accent, setAccent } = useThemeToggle();
@@ -414,6 +418,18 @@ const normalizedContributors = rawContributors.length > 0
             setEditBudget({ total: data.total || 0, contributors: data.contributors || [] });
         });
 
+        const notesQuery = query(collection(db, "notes"), where("tripId", "==", id));
+        const unsubNotes = onSnapshot(
+            notesQuery,
+            (snap) => {
+                const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+                setTripNotes(list);
+            },
+            (err) => {
+                console.warn("Could not fetch trip notes:", err);
+            }
+        );
+
         return () => {
             unsubTrip();
             unsubPlaces();
@@ -421,6 +437,7 @@ const normalizedContributors = rawContributors.length > 0
             unsubPhotos();
             unsubTimeline();
             unsubBudget();
+            unsubNotes();
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id, currentUseruid]);
@@ -1496,205 +1513,19 @@ Return strictly raw JSON format without markdown preamble:
                         </Paper>
 
 
-                        {/* Shared Links Section */}
-<Paper elevation={0} sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: { xs: 3, sm: 4 }, minWidth: 0, bgcolor: "transparent", border: "none" }}>
-                            <Box display="flex" justifyContent="space-between" alignItems="center" mb={1.5}>
-                                <Typography variant="subtitle2" fontWeight="bold">Shared Links</Typography>
-                                <Button size="small" variant="outlined" onClick={() => setLinkDrawerOpen(true)}
-                                    sx={{ 
-                                        borderRadius: 6, 
-                                        fontSize: "0.7rem", 
-                                        textTransform: "none",
-                                        color: mode === "dark" ? "#fff" : "#000",
-                                        backgroundColor: mode === "dark" ? "#ffffff07" : "#00000007",
-                                        boxShadow: mode === "dark" ? 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 4px rgba(0,0,0,0.1)' : 'inset 0 1px 1px rgba(0, 0, 0, 0.11), 0 1px 4px rgba(0, 0, 0, 0.07)',
-                                        backdropFilter: "blur(12px)",
-                                        border: "none",
-                                    }}
-                                >
-                                    + Add Link
-                                </Button>
-                            </Box>
-
-                            {tripLinks.length === 0 ? (
-                                <Typography variant="caption" color="text.secondary" sx={{ display: "block", textAlign: "center", py: 2 }}>No links shared yet.</Typography>
-                            ) : displaySettings?.layout === "grid" ? (
-                                /* Grid View respecting gridCols from displaySettings */
-                                <Box
-                                    sx={{
-                                        display: "grid",
-                                        gridTemplateColumns: `repeat(${displaySettings.gridCols || 2}, minmax(0, 1fr))`,
-                                        gap: 1.5,
-                                        maxHeight: 260,
-                                        overflowY: "auto",
-                                        pr: 0.5,
-                                    }}
-                                >
-                                    {tripLinks.map((link) => {
-                                        const lowerUrl = (link.url || "").toLowerCase();
-                                        const isYoutube = lowerUrl.includes("youtube.com") || lowerUrl.includes("youtu.be");
-                                        const isMaps = lowerUrl.includes("maps.google.com") || lowerUrl.includes("goo.gl/maps");
-                                        const isDrive = lowerUrl.includes("drive.google.com");
-
-                                        return (
-
-<Paper
-    key={link.id}
-    elevation={0}
-    component="a"
-    href={link.url}
-    target="_blank"
-    rel="noopener noreferrer"
-    sx={{
-        boxSizing: "border-box",
-        p: { xs: 1.5, sm: 2 },
-        borderRadius: 6,
-        width: { xs: 130, sm: 150, md: 160 },
-        minWidth: 0,
-        flex: "0 0 auto",
-        overflow: "hidden",
-
-        border: "0px solid",
-
-        bgcolor: mode === "dark"
-            ? "rgba(255,255,255,0.03)"
-            : "rgba(255,255,255,0.8)",
-
-        textDecoration: "none",
-        color: "inherit",
-
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "flex-start",
-        gap: 1,
-
-        transition: "all 0.2s ease, border-color 0.2s ease",
-
-        "&:hover": {
-            borderColor: "primary.main",
-            bgcolor: mode === "dark"
-            ? "rgba(255,255,255,0.07)"
-            : "rgba(0, 0, 0, 0.06)",
-        },
-
-        "&:focus-visible": {
-            outline: "1px solid",
-            outlineColor: "primary.main",
-            outlineOffset: 2,
-        },
-    }}
->
-    <Box
-        sx={{
-            width: 44,
-            height: 44,
-            flexShrink: 0,
-            display: "grid",
-            placeItems: "center",
-            fontSize: "2rem",
-            borderRadius: 2,
-        }}
-    >
-        {isYoutube ? "▶️" : isMaps ? "🗺️" : isDrive ? "📁" : "🔗"}
-    </Box>
-
-    <Typography
-        variant="subtitle2"
-        color="text.primary"
-        sx={{
-            width: "100%",
-            minWidth: 0,
-            fontSize: "0.82rem",
-            fontWeight: 600,
-            textAlign: "center",
-            overflowWrap: "anywhere",
-            display: "-webkit-box",
-            WebkitBoxOrient: "vertical",
-            WebkitLineClamp: 2,
-            overflow: "hidden",
-            lineHeight: 1.35,
-        }}
-    >
-        {link.title || "Shared link"}
-    </Typography>
-
-    <Typography
-        variant="caption"
-        color="text.secondary"
-        sx={{
-            width: "100%",
-            minWidth: 0,
-            fontSize: "0.68rem",
-            opacity: 0.8,
-            textAlign: "center",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-        }}
-        title={link.url}
-    >
-        {link.url}
-    </Typography>
-</Paper>
-
-                                        );
-                                    })}
-                                </Box>
-                            ) : (
-                                /* List View */
-                                <List dense sx={{ maxHeight: 200, overflowY: "auto", pr: 0.5 }}>
-                                    {tripLinks.map((link) => {
-                                        const lowerUrl = (link.url || "").toLowerCase();
-                                        const isYoutube = lowerUrl.includes("youtube.com") || lowerUrl.includes("youtu.be");
-                                        const isMaps = lowerUrl.includes("maps.google.com") || lowerUrl.includes("goo.gl/maps");
-                                        const isDrive = lowerUrl.includes("drive.google.com");
-
-                                        return (
-                                            <ListItem
-                                                key={link.id}
-                                                component="a"
-                                                href={link.url}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                disableGutters
-                                                sx={{
-                                                    py: 1,
-                                                    px: 1.5,
-                                                    mb: 1,
-                                                    borderRadius: 5,
-                                                    border: "0px solid",
-                                                    bgcolor: mode === "dark" ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.8)",
-                                                    textDecoration: "none",
-                                                    display: "flex",
-                                                    alignItems: "center",
-                                                    gap: 1.5,
-                                                    "&:hover": {
-                                                        bgcolor: mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.03)",
-                                                    },
-                                                }}
-                                            >
-                                                <Box sx={{ width: 32, height: 32, borderRadius: 2, display: "grid", placeItems: "center", bgcolor: "action.hover", flexShrink: 0 }}>
-                                                    {isYoutube ? "▶️" : isMaps ? "🗺️" : isDrive ? "📁" : "🔗"}
-                                                </Box>
-                                                <ListItemText
-                                                    primary={
-                                                        <Typography variant="body2" fontWeight={700} color="text.primary" sx={{ fontSize: "0.85rem" }}>
-                                                            {link.title}
-                                                        </Typography>
-                                                    }
-                                                    secondary={
-                                                        <Typography variant="caption" color="text.secondary" noWrap display="block" sx={{ fontSize: "0.75rem" }}>
-                                                            {link.url}
-                                                        </Typography>
-                                                    }
-                                                />
-                                            </ListItem>
-                                        );
-                                    })}
-                                </List>
-                            )}
-                        </Paper>
+                        {/* ── Unified Trip Resources & Vault (Docs, Notes, Links, PDFs in Folders) ── */}
+                        <TripResourcesVault
+                            tripId={id}
+                            trip={trip}
+                            tripNotes={tripNotes}
+                            tripLinks={tripLinks}
+                            photos={photos}
+                            memberDetails={memberDetails}
+                            currentUseruid={currentUseruid}
+                            mode={mode}
+                            navigate={navigate}
+                            setSnackbar={setSnackbar}
+                        />
 
                         {/* Interactive Route Map with Enlarger Button mobile */}
                         {(trip?.from || trip?.to) && (

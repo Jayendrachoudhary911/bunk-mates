@@ -21,6 +21,8 @@ import ShareIcon from "@mui/icons-material/Share";
 import GridViewIcon from "@mui/icons-material/GridView";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
+import BunkMarkdownRenderer from "./BunkMarkdownRenderer";
 import { db, auth } from "../firebase";
 import {
   collection,
@@ -152,6 +154,8 @@ const NotesDesktopSidebar = ({
             labels: data.labels || [],
             sharedWith: data.sharedWith || [],
             fontStyle: data.fontStyle || "monospace",
+            tripId: data.tripId || "",
+            tripTitle: data.tripTitle || "",
           });
         });
         setNotes(fetched);
@@ -244,26 +248,24 @@ const NotesDesktopSidebar = ({
   return (
     <Box
       sx={{
-        width: { md: 320, lg: 360 },
+        width: { md: 320, lg: 290 },
         flexShrink: 0,
         display: "flex",
         flexDirection: "column",
-        gap: 2,
+        gap: 1.5,
         position: "sticky",
-        top: 24,
+        top: { md: 20, lg: 24 },
+        height: "calc(100vh - 48px)",
         maxHeight: "calc(100vh - 48px)",
+        minHeight: 0,
         borderRadius: 6,
-        p: 2.5,
-        // Fluid, soft glassmorphism with ZERO harsh borders
-        background: isDark
-          ? "linear-gradient(135deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0.015) 100%)"
-          : "linear-gradient(135deg, rgba(0, 0, 0, 0.025) 0%, rgba(0, 0, 0, 0.01) 100%)",
-        backdropFilter: "blur(24px)",
-        WebkitBackdropFilter: "blur(24px)",
-        boxShadow: isDark
-          ? "0 12px 40px -10px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.08)"
-          : "0 12px 40px -10px rgba(0, 0, 0, 0.06), inset 0 1px 1px rgba(255, 255, 255, 0.9)",
-        border: "none",
+        p: 2.2,
+        boxSizing: "border-box",
+        overflow: "hidden",
+          border: `1px solid ${
+            isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.08)"
+          }`,
+          backgroundColor: isDark ? "#0c0c0c" : "#f8f9fa",
         ...sx,
       }}
     >
@@ -274,36 +276,14 @@ const NotesDesktopSidebar = ({
           justifyContent: "space-between",
           alignItems: "center",
           px: 0.5,
+          flexShrink: 0,
         }}
       >
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.2 }}>
-          {showBackToGrid && (
-            <Tooltip title="View all in Grid">
-              <IconButton
-                size="small"
-                onClick={() => navigate("/notes")}
-                sx={{
-                  color: isDark ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.65)",
-                  background: isDark
-                    ? "rgba(255,255,255,0.06)"
-                    : "rgba(0,0,0,0.04)",
-                  borderRadius: 3,
-                  p: 0.8,
-                  "&:hover": {
-                    background: isDark
-                      ? "rgba(255,255,255,0.12)"
-                      : "rgba(0,0,0,0.08)",
-                  },
-                }}
-              >
-                <GridViewIcon sx={{ fontSize: 18 }} />
-              </IconButton>
-            </Tooltip>
-          )}
-
           <Typography
             variant="h6"
             fontWeight={800}
+            onClick={() => navigate("/notes")}
             sx={{
               letterSpacing: -0.3,
               color: isDark ? "#ffffff" : "#0f172a",
@@ -320,6 +300,7 @@ const NotesDesktopSidebar = ({
                 fontWeight: 700,
                 px: 1,
                 py: 0.2,
+                alignSelf: "center",
                 borderRadius: 5,
                 background: isDark
                   ? "rgba(255, 255, 255, 0.08)"
@@ -333,44 +314,42 @@ const NotesDesktopSidebar = ({
         </Box>
 
         {/* Action Button: Create New Note */}
-        <Button
-          onClick={handleCreateNewClick}
-          startIcon={<AddIcon sx={{ fontSize: 18 }} />}
-          size="small"
-          sx={{
-            borderRadius: 5,
-            px: 1.8,
-            py: 0.7,
-            textTransform: "none",
-            fontWeight: 700,
-            fontSize: "0.82rem",
-            background: isCreatingNew
-              ? isDark
-                ? "#ffffff"
-                : "#0f172a"
-              : isDark
-              ? "rgba(255, 255, 255, 0.1)"
-              : "rgba(15, 23, 42, 0.08)",
-            color: isCreatingNew
-              ? isDark
-                ? "#000000"
-                : "#ffffff"
-              : isDark
-              ? "#ffffff"
-              : "#0f172a",
-            boxShadow: isCreatingNew
-              ? "0 4px 14px rgba(0, 0, 0, 0.2)"
-              : "none",
-            transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
-            "&:hover": {
-              background: isDark ? "#ffffff" : "#0f172a",
-              color: isDark ? "#000000" : "#ffffff",
-              transform: "translateY(-1px)",
-            },
-          }}
-        >
-          New Note
-        </Button>
+<Button
+  variant="contained"
+  onClick={handleCreateNewClick}
+  startIcon={<AddIcon sx={{ fontSize: 18 }} />}
+  sx={{
+    height: 30,
+    borderRadius: 8,
+    px: 1.2,
+    fontWeight: 700,
+    fontSize: "0.85rem",
+    textTransform: "none",
+    backgroundColor: isCreatingNew
+      ? isDark
+        ? "rgba(255, 255, 255, 0.85)"
+        : "rgba(0, 0, 0, 0.85)"
+      : isDark
+      ? "#ffffff"
+      : "#000000",
+    color: isDark ? "#313131" : "#ffffff",
+    boxShadow: isDark
+      ? "inset 0 1px 10px rgba(1, 1, 1, 0.64), 0 1px 4px rgba(0,0,0,0.1)"
+      : "inset 0 1px 4px rgba(255, 255, 255, 0.4), 0 1px 4px rgba(0,0,0,0.1)",
+    transition: "all 0.2s ease",
+    "&:hover": {
+      backgroundColor: isDark
+        ? "rgba(255, 255, 255, 0.85)"
+        : "rgba(0, 0, 0, 0.85)",
+      transform: "translateY(-1px)",
+    },
+    "&:active": {
+      transform: "scale(0.98)",
+    },
+  }}
+>
+  New Note
+</Button>
       </Box>
 
       {/* ── Search Input ── */}
@@ -410,15 +389,16 @@ const NotesDesktopSidebar = ({
           ) : null,
         }}
         sx={{
+          flexShrink: 0,
           "& .MuiOutlinedInput-root": {
-            borderRadius: 4,
+            borderRadius: 8,
             height: 38,
             backgroundColor: isDark
-              ? "rgba(0, 0, 0, 0.25)"
-              : "rgba(255, 255, 255, 0.65)",
+            ? "rgba(255, 255, 255, 0.04)"
+            : "rgba(0, 0, 0, 0.04)",
             boxShadow: isDark
               ? "inset 0 1px 2px rgba(255, 255, 255, 0.06)"
-              : "inset 0 1px 2px rgba(0, 0, 0, 0.04)",
+              : "inset 0 1px 2px rgb(255, 255, 255), inset 0 -1px 2px rgba(0, 0, 0, 0.09)",
             border: "none",
             "& fieldset": { border: "none" },
           },
@@ -435,9 +415,10 @@ const NotesDesktopSidebar = ({
           display: "flex",
           gap: 0.8,
           overflowX: "auto",
+          flexShrink: 0,
+          borderRadius: 6,
           scrollbarWidth: "none",
           "&::-webkit-scrollbar": { display: "none" },
-          py: 0.3,
         }}
       >
         {["All", "Pinned", "Shared", ...availableLabels].map((label) => {
@@ -456,24 +437,33 @@ const NotesDesktopSidebar = ({
                 cursor: "pointer",
                 background: isSelected
                   ? isDark
-                    ? "rgba(255, 255, 255, 0.18)"
-                    : "rgba(15, 23, 42, 0.12)"
+                    ? "rgba(255, 255, 255, 0.16)"
+                    : "rgba(0, 0, 0, 0.1)"
                   : isDark
                   ? "rgba(255, 255, 255, 0.04)"
                   : "rgba(0, 0, 0, 0.03)",
                 color: isSelected
                   ? isDark
                     ? "#ffffff"
-                    : "#0f172a"
+                    : "#000000"
                   : isDark
                   ? "rgba(255, 255, 255, 0.65)"
                   : "rgba(0, 0, 0, 0.6)",
-                border: "none",
-                transition: "all 0.15s ease",
+                border: `1px solid ${
+                  isSelected
+                    ? isDark
+                      ? "rgba(255, 255, 255, 0.2)"
+                      : "rgba(0, 0, 0, 0.16)"
+                    : isDark
+                    ? "rgba(255, 255, 255, 0.06)"
+                    : "rgba(0, 0, 0, 0.05)"
+                }`,
+                transition: "all 0.16s ease",
                 "&:hover": {
                   background: isDark
                     ? "rgba(255, 255, 255, 0.1)"
                     : "rgba(0, 0, 0, 0.06)",
+                  transform: "translateY(-1px)",
                 },
               }}
             />
@@ -485,21 +475,30 @@ const NotesDesktopSidebar = ({
       <Box
         sx={{
           flex: 1,
+          minHeight: 0,
           overflowY: "auto",
-          pr: 0.5,
+          overflowX: "hidden",
+          overscrollBehavior: "contain",
           display: "flex",
           flexDirection: "column",
           gap: 1.2,
+            borderRadius: 3.8,
           scrollbarWidth: "thin",
           scrollbarColor: isDark
-            ? "rgba(255,255,255,0.12) transparent"
-            : "rgba(0,0,0,0.12) transparent",
-          "&::-webkit-scrollbar": { width: 5 },
+            ? "rgba(255, 255, 255, 0.22) transparent"
+            : "rgba(0, 0, 0, 0.2) transparent",
+          "&::-webkit-scrollbar": { width: 6 },
+          "&::-webkit-scrollbar-track": { background: "transparent" },
           "&::-webkit-scrollbar-thumb": {
             backgroundColor: isDark
-              ? "rgba(255,255,255,0.12)"
-              : "rgba(0,0,0,0.12)",
+              ? "rgba(255, 255, 255, 0.22)"
+              : "rgba(0, 0, 0, 0.2)",
             borderRadius: 10,
+          },
+          "&::-webkit-scrollbar-thumb:hover": {
+            backgroundColor: isDark
+              ? "rgba(255, 255, 255, 0.38)"
+              : "rgba(0, 0, 0, 0.35)",
           },
         }}
       >
@@ -535,7 +534,7 @@ const NotesDesktopSidebar = ({
                     gap: 0.5,
                   }}
                 >
-                  <PushPinIcon sx={{ fontSize: 12, transform: "rotate(45deg)" }} />
+                  <PushPinIcon sx={{ fontSize: 13, transform: "rotate(45deg)", color: isDark ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.6)" }} />
                   Pinned
                 </Typography>
               </Box>
@@ -554,6 +553,7 @@ const NotesDesktopSidebar = ({
                   dateStr={dateStr}
                   snippet={snippet}
                   isDark={isDark}
+                  mode={mode}
                   onClick={() => handleCardClick(note)}
                 />
               );
@@ -594,6 +594,7 @@ const NotesDesktopSidebar = ({
                   dateStr={dateStr}
                   snippet={snippet}
                   isDark={isDark}
+                  mode={mode}
                   onClick={() => handleCardClick(note)}
                 />
               );
@@ -610,8 +611,8 @@ const NoteListItemCard = ({
   note,
   isActive,
   dateStr,
-  snippet,
   isDark,
+  mode = "dark",
   onClick,
 }) => {
   const wordCount = useMemo(() => {
@@ -619,62 +620,66 @@ const NoteListItemCard = ({
     return note.content.trim().split(/\s+/).filter(Boolean).length;
   }, [note.content]);
 
-  const readingTime = Math.max(1, Math.ceil(wordCount / 200));
-
   return (
     <Box
       onClick={onClick}
       sx={{
         borderRadius: 4.5,
         p: 1.8,
+        minHeight: 88,
         cursor: "pointer",
         position: "relative",
         overflow: "hidden",
         display: "flex",
         flexDirection: "column",
         gap: 0.8,
-        transition: "all 0.18s cubic-bezier(0.4, 0, 0.2, 1)",
-        // Active vs Inactive styling - NO HARSH BORDERS
+        transition: "all 0.18s cubic-bezier(0.16, 1, 0.3, 1)",
+        // Monolithic B/W Theme: Active vs Inactive
         background: isActive
           ? isDark
-            ? "linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.07) 100%)"
-            : "linear-gradient(135deg, rgba(15, 23, 42, 0.08) 0%, rgba(15, 23, 42, 0.04) 100%)"
+            ? "rgba(255, 255, 255, 0.08)"
+            : "rgba(0, 0, 0, 0.06)"
           : isDark
-          ? "rgba(255, 255, 255, 0.025)"
+          ? "rgba(255, 255, 255, 0.02)"
           : "rgba(0, 0, 0, 0.015)",
+        border: `1px solid ${
+          isActive
+            ? isDark
+              ? "rgba(255, 255, 255, 0.16)"
+              : "rgba(0, 0, 0, 0.12)"
+            : isDark
+            ? "rgba(255, 255, 255, 0.04)"
+            : "rgba(0, 0, 0, 0.04)"
+        }`,
         boxShadow: isActive
           ? isDark
-            ? "0 6px 20px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.15)"
-            : "0 6px 20px rgba(0, 0, 0, 0.05), inset 0 1px 1px rgba(255, 255, 255, 0.9)"
+            ? "0 8px 24px -4px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.14)"
+            : "0 8px 24px -4px rgba(0, 0, 0, 0.06), inset 0 1px 1px rgba(255, 255, 255, 0.9)"
           : "none",
-        border: "none",
         "&:hover": {
           background: isActive
             ? isDark
-              ? "rgba(255, 255, 255, 0.14)"
-              : "rgba(15, 23, 42, 0.1)"
+              ? "rgba(255, 255, 255, 0.11)"
+              : "rgba(0, 0, 0, 0.08)"
             : isDark
-            ? "rgba(255, 255, 255, 0.06)"
-            : "rgba(0, 0, 0, 0.04)",
-          transform: "translateY(-1px)",
+            ? "rgba(255, 255, 255, 0.05)"
+            : "rgba(0, 0, 0, 0.035)",
+          border: `1px solid ${
+            isActive
+              ? isDark
+                ? "rgba(255, 255, 255, 0.22)"
+                : "rgba(0, 0, 0, 0.18)"
+              : isDark
+              ? "rgba(255, 255, 255, 0.09)"
+              : "rgba(0, 0, 0, 0.08)"
+          }`,
+          transform: "translateY(-1.5px)",
+        },
+        "&:active": {
+          transform: "scale(0.985)",
         },
       }}
     >
-      {/* Active Accent Left Indicator Strip */}
-      {isActive && (
-        <Box
-          sx={{
-            position: "absolute",
-            left: 0,
-            top: 10,
-            bottom: 10,
-            width: 3.5,
-            borderRadius: "0 4px 4px 0",
-            backgroundColor: isDark ? "#ffffff" : "#0f172a",
-          }}
-        />
-      )}
-
       {/* Title & Pin Icon */}
       <Box
         sx={{
@@ -682,7 +687,7 @@ const NoteListItemCard = ({
           justifyContent: "space-between",
           alignItems: "flex-start",
           gap: 1,
-          pl: isActive ? 0.8 : 0,
+          pl: isActive ? 0.6 : 0,
         }}
       >
         <Typography
@@ -695,6 +700,7 @@ const NoteListItemCard = ({
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",
             flex: 1,
+            letterSpacing: "-0.01em",
           }}
         >
           {note.title?.trim() || "Untitled Note"}
@@ -704,7 +710,8 @@ const NoteListItemCard = ({
           <PushPinIcon
             sx={{
               fontSize: 14,
-              color: isDark ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.6)",
+              color: isDark ? "#ffffff" : "#000000",
+              opacity: 0.85,
               transform: "rotate(45deg)",
               flexShrink: 0,
             }}
@@ -712,32 +719,74 @@ const NoteListItemCard = ({
         )}
       </Box>
 
-      {/* Snippet */}
-      <Typography
-        variant="caption"
-        sx={{
-          color: isDark ? "rgba(255, 255, 255, 0.55)" : "rgba(0, 0, 0, 0.55)",
-          fontSize: "0.78rem",
-          lineHeight: 1.45,
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          display: "-webkit-box",
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: "vertical",
-          pl: isActive ? 0.8 : 0,
-        }}
-      >
-        {snippet || "No additional text"}
-      </Typography>
+      {/* Real Rich Formatted Note Preview (B/W Monolithic Theme) */}
+      {note.content?.trim() ? (
+        <Box
+          sx={{
+            maxHeight: 74,
+            overflow: "hidden",
+            pointerEvents: "none",
+            position: "relative",
+            my: 0.3,
+            opacity: isDark ? 0.82 : 0.88,
+            maskImage: "linear-gradient(to bottom, black 60%, transparent 100%)",
+            WebkitMaskImage: "linear-gradient(to bottom, black 60%, transparent 100%)",
+            "& *": {
+              userSelect: "none",
+            },
+            "& p": {
+              fontSize: "0.76rem !important",
+              lineHeight: "1.4 !important",
+              mb: "2px !important",
+              wordBreak: "break-word",
+              color: isDark ? "rgba(255, 255, 255, 0.65)" : "rgba(0, 0, 0, 0.65)",
+            },
+            "& h1, & h2, & h3, & h4": {
+              fontSize: "0.82rem !important",
+              fontWeight: "750 !important",
+              my: "1px !important",
+              color: isDark ? "#ffffff" : "#0f172a",
+            },
+            "& li": {
+              fontSize: "0.75rem !important",
+              mb: "1px !important",
+              color: isDark ? "rgba(255, 255, 255, 0.65)" : "rgba(0, 0, 0, 0.65)",
+            },
+            "& pre, & code": {
+              fontSize: "0.7rem !important",
+            },
+            "& table": {
+              fontSize: "0.7rem !important",
+              my: "2px !important",
+            },
+          }}
+        >
+          <BunkMarkdownRenderer content={note.content} mode={mode} compact={true} />
+        </Box>
+      ) : (
+        <Typography
+          variant="caption"
+          sx={{
+            color: isDark ? "rgba(255, 255, 255, 0.32)" : "rgba(0, 0, 0, 0.35)",
+            fontSize: "0.74rem",
+            fontStyle: "italic",
+            display: "block",
+            my: 0.4,
+            pl: isActive ? 0.6 : 0,
+          }}
+        >
+          Empty note
+        </Typography>
+      )}
 
-      {/* Footer: Details Preview (Words & Reading Time, Date) */}
+      {/* Footer: Details Preview (Words & Reading Time, Date, Badges) */}
       <Box
         sx={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          mt: 0.3,
-          pl: isActive ? 0.8 : 0,
+          mt: 0.2,
+          pl: isActive ? 0.6 : 0,
         }}
       >
         <Typography
@@ -748,60 +797,82 @@ const NoteListItemCard = ({
             fontSize: "0.72rem",
           }}
         >
-          {wordCount > 0 ? `${wordCount} words • ${readingTime}m read` : dateStr}
+          {wordCount > 0 ? `${wordCount} words` : (dateStr || "Note")}
         </Typography>
 
-        <Typography
-          variant="caption"
-          sx={{
-            color: isDark ? "rgba(255, 255, 255, 0.4)" : "rgba(0, 0, 0, 0.4)",
-            fontWeight: 600,
-            fontSize: "0.72rem",
-          }}
-        >
-          {wordCount > 0 ? dateStr : ""}
-        </Typography>
+        {wordCount > 0 && dateStr && (
+          <Typography
+            variant="caption"
+            sx={{
+              color: isDark ? "rgba(255, 255, 255, 0.4)" : "rgba(0, 0, 0, 0.4)",
+              fontWeight: 600,
+              fontSize: "0.72rem",
+            }}
+          >
+            {dateStr}
+          </Typography>
+        )}
 
-        {note.labels && note.labels.length > 0 && (
-          <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
-            {note.labels.slice(0, 2).map((lbl) => (
+        <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap", alignItems: "center" }}>
+          {note.tripTitle && (
+            <Chip
+              icon={<FlightTakeoffIcon sx={{ fontSize: "11px !important", color: isDark ? "#ffffff" : "#000000" }} />}
+              label={note.tripTitle}
+              size="small"
+              sx={{
+                height: 19,
+                fontSize: "0.68rem",
+                fontWeight: 700,
+                borderRadius: 2,
+                px: 0.3,
+                background: isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(0, 0, 0, 0.04)",
+                color: isDark ? "rgba(255, 255, 255, 0.8)" : "rgba(0, 0, 0, 0.75)",
+                border: `1px solid ${isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.08)"}`,
+                "& .MuiChip-label": { px: 0.6 },
+              }}
+            />
+          )}
+          {note.labels && note.labels.length > 0 && (
+            note.labels.slice(0, 2).map((lbl) => (
               <Chip
                 key={lbl}
                 label={lbl}
                 size="small"
                 sx={{
-                  height: 18,
+                  height: 19,
                   fontSize: "0.68rem",
                   fontWeight: 600,
                   borderRadius: 2,
                   px: 0.3,
                   background: isDark
-                    ? "rgba(255, 255, 255, 0.08)"
-                    : "rgba(0, 0, 0, 0.05)",
+                    ? "rgba(255, 255, 255, 0.05)"
+                    : "rgba(0, 0, 0, 0.035)",
                   color: isDark
-                    ? "rgba(255, 255, 255, 0.65)"
+                    ? "rgba(255, 255, 255, 0.7)"
                     : "rgba(0, 0, 0, 0.65)",
-                  border: "none",
-                  "& .MuiChip-label": { px: 0.8 },
+                  border: `1px solid ${
+                    isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)"
+                  }`,
+                  "& .MuiChip-label": { px: 0.7 },
                 }}
               />
-            ))}
-            {note.labels.length > 2 && (
-              <Typography
-                variant="caption"
-                sx={{
-                  color: isDark
-                    ? "rgba(255, 255, 255, 0.4)"
-                    : "rgba(0, 0, 0, 0.4)",
-                  fontSize: "0.68rem",
-                  fontWeight: 600,
-                }}
-              >
-                +{note.labels.length - 2}
-              </Typography>
-            )}
-          </Box>
-        )}
+            ))
+          )}
+          {note.labels && note.labels.length > 2 && (
+            <Typography
+              variant="caption"
+              sx={{
+                color: isDark
+                  ? "rgba(255, 255, 255, 0.4)"
+                  : "rgba(0, 0, 0, 0.4)",
+                fontSize: "0.68rem",
+                fontWeight: 600,
+              }}
+            >
+              +{note.labels.length - 2}
+            </Typography>
+          )}
+        </Box>
       </Box>
     </Box>
   );

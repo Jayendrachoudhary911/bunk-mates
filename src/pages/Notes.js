@@ -46,7 +46,16 @@ import {
   Info as InfoIcon,
   Close as CloseIcon,
 } from "../icons";
+import GridViewIcon from "@mui/icons-material/GridView";
+import ClearIcon from "@mui/icons-material/Clear";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import ReactMarkdown from 'react-markdown';
+import ScheduleRoundedIcon from "@mui/icons-material/ScheduleRounded";
+import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
+import SortByAlphaRoundedIcon from "@mui/icons-material/SortByAlphaRounded";
+import SwapVertRoundedIcon from "@mui/icons-material/SwapVertRounded";
+import FlightTakeoffIcon from "@mui/icons-material/FlightTakeoff";
+import { Transition } from "react-transition-group";
 import { motion, AnimatePresence } from "framer-motion";
 import { SquarePen } from "lucide-react";
 import { db, auth } from "../firebase";
@@ -68,6 +77,7 @@ import {
 import { useWeather } from "../contexts/WeatherContext";
 import BetaAccessGuard from "../components/BetaAccessGuard";
 import NotesDesktopSidebar from "../notes_components/NotesDesktopSidebar";
+import BunkMarkdownRenderer from "../notes_components/BunkMarkdownRenderer";
 import { useThemeToggle } from "../contexts/ThemeToggleContext";
 import { getTheme } from "../theme";
 import NotificationsPage from "../elements/Notifications";
@@ -139,6 +149,133 @@ const CARD_CONTENT_SX = { pb: 1.5 };
 const OVERFLOW_SX = { overflowX: "auto", mb: 2 };
 const TRANSPARENT_CONTENT_SX = { mb: 2, backgroundColor: "transparent", height: "auto" };
 const CARD_STATIC_SX = { mb: 8, padding: 0, backgroundColor: "transparent" };
+
+// Fluid spring transition component for the sort/filter menu
+const FluidMenuTransition = React.forwardRef(function FluidMenuTransition(props, ref) {
+  const {
+    children,
+    in: inProp,
+    onEnter,
+    onEntered,
+    onEntering,
+    onExit,
+    onExited,
+    onExiting,
+    style,
+    ...other
+  } = props;
+
+  const nodeRef = useRef(null);
+
+  const handleRef = useCallback(
+    (node) => {
+      nodeRef.current = node;
+      if (typeof ref === "function") {
+        ref(node);
+      } else if (ref) {
+        ref.current = node;
+      }
+      const childRef = children && children.ref;
+      if (typeof childRef === "function") {
+        childRef(node);
+      } else if (childRef && "current" in childRef) {
+        childRef.current = node;
+      }
+    },
+    [ref, children]
+  );
+
+  const handleEnter = (isAppearing) => {
+    const node = nodeRef.current;
+    if (node) {
+      // Anchored directly to the filter button (top right, 21px in from right)
+      node.style.setProperty("transform-origin", "calc(100% - 21px) 0px", "important");
+      node.style.opacity = "0";
+      // Minimised state: tightly collapsed into the filter button
+      node.style.transform = "scale(0.12) translateY(-14px)";
+      node.style.filter = "blur(8px)";
+      node.style.transition =
+        "opacity 240ms cubic-bezier(0.16, 1, 0.3, 1), transform 280ms cubic-bezier(0.16, 1, 0.3, 1), filter 240ms cubic-bezier(0.16, 1, 0.3, 1)";
+    }
+    if (onEnter) onEnter(node, isAppearing);
+  };
+
+  const handleEntering = (isAppearing) => {
+    const node = nodeRef.current;
+    if (node) {
+      void node.offsetHeight; // Force reflow
+      node.style.setProperty("transform-origin", "calc(100% - 21px) 0px", "important");
+      // Maximised state: full size smoothly blooming from the filter button
+      node.style.opacity = "1";
+      node.style.transform = "scale(1) translateY(0)";
+      node.style.filter = "blur(0px)";
+    }
+    if (onEntering) onEntering(node, isAppearing);
+  };
+
+  const handleEntered = (isAppearing) => {
+    const node = nodeRef.current;
+    if (node) {
+      node.style.setProperty("transform-origin", "calc(100% - 21px) 0px", "important");
+      node.style.transform = "none";
+      node.style.filter = "none";
+    }
+    if (onEntered) onEntered(node, isAppearing);
+  };
+
+  const handleExit = () => {
+    const node = nodeRef.current;
+    if (node) {
+      // Minimising transition: collapses back into the filter button
+      node.style.setProperty("transform-origin", "calc(100% - 21px) 0px", "important");
+      node.style.transition =
+        "opacity 180ms cubic-bezier(0.4, 0, 0.2, 1), transform 210ms cubic-bezier(0.4, 0, 0.2, 1), filter 180ms ease";
+      node.style.opacity = "0";
+      node.style.transform = "scale(0.12) translateY(-14px)";
+      node.style.filter = "blur(6px)";
+    }
+    if (onExit) onExit(node);
+  };
+
+  const handleExiting = () => {
+    const node = nodeRef.current;
+    if (onExiting) onExiting(node);
+  };
+
+  const handleExited = () => {
+    const node = nodeRef.current;
+    if (onExited) onExited(node);
+  };
+
+  return (
+    <Transition
+      nodeRef={nodeRef}
+      appear
+      in={inProp}
+      timeout={{ enter: 280, exit: 210 }}
+      onEnter={handleEnter}
+      onEntering={handleEntering}
+      onEntered={handleEntered}
+      onExit={handleExit}
+      onExiting={handleExiting}
+      onExited={handleExited}
+      {...other}
+    >
+      {(state) =>
+        React.cloneElement(children, {
+          ref: handleRef,
+          style: {
+            opacity: 0,
+            transformOrigin: "calc(100% - 21px) 0px",
+            visibility: state === "exited" && !inProp ? "hidden" : undefined,
+            ...style,
+            ...children.props.style,
+          },
+        })
+      }
+    </Transition>
+  );
+});
 
 const FloatingNewNotes = ({ mode }) => {
   const [expanded, setExpanded] = useState(true);
@@ -226,7 +363,7 @@ const FloatingNewNotes = ({ mode }) => {
   );
 };
 
-const NoteCardContent = React.memo(({ previewContent, mdComponents, mode, maxHeight = 90 }) => {
+const NoteCardContent = React.memo(({ content, mode, maxHeight = 90 }) => {
   const containerRef = React.useRef(null);
   const [isVisible, setIsVisible] = React.useState(false);
 
@@ -242,12 +379,68 @@ const NoteCardContent = React.memo(({ previewContent, mdComponents, mode, maxHei
     return () => observer.disconnect();
   }, []);
 
+  if (!content) return null;
+
   return (
-    <Box ref={containerRef} sx={{ maxHeight, overflow: "hidden", pointerEvents: "none", mt: 0.5, opacity: 0.85, minHeight: isVisible ? undefined : 4 }}>
+    <Box
+      ref={containerRef}
+      sx={{
+        maxHeight,
+        overflow: "hidden",
+        pointerEvents: "none",
+        position: "relative",
+        mt: 0.5,
+        opacity: 0.88,
+        maskImage: "linear-gradient(to bottom, black 65%, transparent 100%)",
+        WebkitMaskImage: "linear-gradient(to bottom, black 65%, transparent 100%)",
+        minHeight: isVisible ? undefined : 16,
+        "& *": {
+          userSelect: "none",
+        },
+        "& h1, & h2, & h3, & h4": {
+          mt: "2px !important",
+          mb: "3px !important",
+          fontSize: "0.85rem !important",
+          fontWeight: "700 !important",
+          lineHeight: "1.3 !important",
+        },
+        "& p": {
+          fontSize: "0.78rem !important",
+          lineHeight: "1.45 !important",
+          mb: "3px !important",
+          wordBreak: "break-word",
+        },
+        "& pre, & code": {
+          fontSize: "0.72rem !important",
+        },
+        "& blockquote": {
+          my: "4px !important",
+          py: "2px !important",
+          px: "8px !important",
+          fontSize: "0.75rem !important",
+        },
+        "& table": {
+          my: "4px !important",
+          fontSize: "0.72rem !important",
+        },
+        "& ul, & ol": {
+          pl: "16px !important",
+          my: "2px !important",
+        },
+        "& li": {
+          fontSize: "0.78rem !important",
+          mb: "2px !important",
+        },
+      }}
+    >
       {isVisible ? (
-        <ReactMarkdown components={mdComponents}>{previewContent}</ReactMarkdown>
+        <BunkMarkdownRenderer
+          content={content}
+          mode={mode}
+          compact={true}
+        />
       ) : (
-        <Box sx={{ height: 4, width: "60%", borderRadius: 1, bgcolor: mode === "dark" ? "#ffffff15" : "#00000010" }} />
+        <Box sx={{ height: 56, width: "60%", borderRadius: 1, bgcolor: mode === "dark" ? "#ffffff15" : "#00000010" }} />
       )}
     </Box>
   );
@@ -334,10 +527,7 @@ const NoteCard = React.memo(({
   isTall = false,
   isHero = false,
 }) => {
-  const mdComponents = React.useMemo(() => createMdComponents(mode), [mode]);
   const tall = isTall || isHero;
-  const previewLimit = tall ? 450 : 140;
-  const previewContent = note.content ? note.content.slice(0, previewLimit) : "";
   const longPressHandlers = useLongPress((e) => onMenu(e), 600);
 
   const wordCount = React.useMemo(() => {
@@ -374,28 +564,31 @@ const NoteCard = React.memo(({
         textAlign: "left",
         fontFamily: "inherit",
         borderRadius: tall ? 6 : 5,
+        boxShadow: 'none',
         cursor: "pointer",
         position: "relative",
         padding: 0,
         outline: "none",
         boxSizing: "border-box",
-        transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
+        transition: "all 0.22s cubic-bezier(0.16, 1, 0.3, 1)",
         WebkitTapHighlightColor: "transparent",
+        "&:active": {
+          transform: "scale(0.985)",
+        },
+        "&:hover": {
+          boxShadow: mode === "dark"
+            ? "inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)"
+            : "inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)",
+            transform: "translate(0px) scale(1.01)",
+        },
 
         ...(tall && {
-          background: mode === "dark"
-            ? "linear-gradient(180deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.02) 100%)"
-            : "linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(246,248,252,0.7) 100%)",
-          border: mode === "dark"
-            ? "1px solid rgba(255, 255, 255, 0.12)"
-            : "1px solid rgba(0, 0, 0, 0.08)",
-          boxShadow: mode === "dark"
-            ? "0 12px 36px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.12)"
-            : "0 12px 36px rgba(0,0,0,0.07), inset 0 1px 2px rgba(255,255,255,0.95)",
+          ...glass(mode),
+          boxShadow: 'none',
         }),
 
         ...(isSelected && {
-          transform: "scale(1.03) translateY(-4px) !important",
+          transform: "scale(1.03) translateY(0px) !important",
           zIndex: 10001,
         }),
 
@@ -426,24 +619,6 @@ const NoteCard = React.memo(({
           {/* Header Row */}
           <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1} mb={0.5}>
             <Box sx={{ flex: 1, minWidth: 0, pointerEvents: "none" }}>
-              {tall && note.pinned && (
-                <Chip
-                  size="small"
-                  icon={<PushPinIcon sx={{ fontSize: "12px !important", color: "inherit" }} />}
-                  label="PINNED"
-                  sx={{
-                    height: 18,
-                    fontSize: 9.5,
-                    fontWeight: 800,
-                    letterSpacing: 0.5,
-                    borderRadius: 1.5,
-                    mb: 0.8,
-                    bgcolor: mode === "dark" ? "rgba(34, 197, 94, 0.16)" : "rgba(34, 197, 94, 0.12)",
-                    color: mode === "dark" ? "#4ade80" : "#15803d",
-                    border: `1px solid ${mode === "dark" ? "rgba(74, 222, 128, 0.3)" : "rgba(34, 197, 94, 0.25)"}`,
-                  }}
-                />
-              )}
               <Typography
                 component="div"
                 fontWeight={700}
@@ -456,9 +631,6 @@ const NoteCard = React.memo(({
                 }}
               >
                 {note.title || "Untitled"}
-                {!tall && note.pinned && (
-                  <PushPinIcon sx={{ ml: 1, fontSize: 15, color: theme.palette.success.main, flexShrink: 0 }} />
-                )}
               </Typography>
             </Box>
             <IconButton
@@ -472,7 +644,7 @@ const NoteCard = React.memo(({
                 flexShrink: 0,
                 alignSelf: "flex-start",
                 ml: 0.5,
-                p: 0.5,
+                p: 1.2,
                 position: "relative",
                 zIndex: 2,
                 color: mode === "dark" ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.6)",
@@ -489,48 +661,76 @@ const NoteCard = React.memo(({
           {/* Preview Markdown */}
           <Box sx={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
             <NoteCardContent
-              previewContent={previewContent}
-              mdComponents={mdComponents}
+              content={note.content}
               mode={mode}
-              maxHeight={tall ? 210 : 75}
+              maxHeight={tall ? 260 : 95}
             />
           </Box>
 
-          {/* Quick Stat Pill for tall cards */}
-          {tall && wordCount > 0 && (
-            <Box sx={{ mt: 1, pointerEvents: "none" }}>
-              <Typography variant="caption" sx={{ fontSize: 10, opacity: 0.6, fontWeight: 600 }}>
-                {wordCount} words • ~{Math.max(1, Math.ceil(wordCount / 200))} min read
-              </Typography>
-            </Box>
-          )}
         </Box>
 
-        {/* Card Footer / Labels */}
-        <Box sx={{ mt: 1.2, pt: 1, borderTop: isDesktop ? `1px solid ${mode === "dark" ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)"}` : "none" }}>
+        {/* Card Footer / Labels & Trip */}
+        <Box sx={{ mt: 1.2, pt: 1, borderTop: isDesktop ? `0px solid ${mode === "dark" ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)"}` : "none" }}>
           <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={0.6} sx={{ pointerEvents: "none" }}>
-            {note.labels?.length > 0 ? (
-              <Stack direction="row" spacing={0.5} flexWrap="wrap" sx={{ gap: 0.4 }}>
-                {note.labels.slice(0, tall ? 4 : 2).map((label) => (
-                  <Chip
-                    key={label}
-                    size="small"
-                    label={label}
-                    sx={{
-                      fontSize: 10,
-                      height: 20,
-                      borderRadius: 1.5,
-                      backgroundColor: mode === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
-                    }}
-                  />
-                ))}
-                {note.labels.length > (tall ? 4 : 2) && (
-                  <Typography variant="caption" sx={{ fontSize: 10, opacity: 0.6, alignSelf: "center" }}>
-                    +{note.labels.length - (tall ? 4 : 2)}
-                  </Typography>
-                )}
-              </Stack>
-            ) : <Box />}
+            <Box sx={{ display: "flex", gap: 0.5, alignItems: "center", flexWrap: "wrap" }}>
+              {note.tripTitle && (
+                <Chip
+                  icon={<FlightTakeoffIcon sx={{ fontSize: "11px !important" }} />}
+                  size="small"
+                  label={note.tripTitle}
+                  color="primary"
+                  variant="outlined"
+                  sx={{
+                    height: 20,
+                    fontSize: 10,
+                    fontWeight: 700,
+                    borderRadius: 4,
+                  }}
+                />
+              )}
+{note.pinned && (
+  <Chip
+    size="small"
+    label={<PushPinIcon sx={{ fontSize: 12, display: "block" }} />}
+    sx={{
+      height: 20,
+      width: 20,
+      borderRadius: 4,
+      transform: "rotate(15deg)",
+      backgroundColor: mode === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
+      border: `0px solid ${mode === "dark" ? "rgba(74, 222, 128, 0.3)" : "rgba(34, 197, 94, 0.25)"}`,
+      "& .MuiChip-label": {
+        p: 0,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      },
+    }}
+  />
+)}
+              {note.labels?.length > 0 && (
+                <Stack direction="row" spacing={0.5} flexWrap="wrap" sx={{ gap: 0.4 }}>
+                  {note.labels.slice(0, tall ? 4 : 2).map((label) => (
+                    <Chip
+                      key={label}
+                      size="small"
+                      label={label}
+                      sx={{
+                        fontSize: 10,
+                        height: 20,
+                        borderRadius: 4,
+                        backgroundColor: mode === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
+                      }}
+                    />
+                  ))}
+                  {note.labels.length > (tall ? 4 : 2) && (
+                    <Typography variant="caption" sx={{ fontSize: 10, opacity: 0.6, alignSelf: "center" }}>
+                      +{note.labels.length - (tall ? 4 : 2)}
+                    </Typography>
+                  )}
+                </Stack>
+              )}
+            </Box>
 
             {isDesktop && note.createdAt && (
               <Typography variant="caption" sx={{ fontSize: 10.5, opacity: 0.55, fontWeight: 500 }}>
@@ -604,6 +804,14 @@ const Notes = () => {
   const [infoNote, setInfoNote] = useState(null);
   const [desktopMenuAnchor, setDesktopMenuAnchor] = useState(null);
   const [desktopMenuNote, setDesktopMenuNote] = useState(null);
+  const [filterMenuAnchor, setFilterMenuAnchor] = useState(null);
+  const [recentNoteIds, setRecentNoteIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("recentNotes") || "[]");
+    } catch (e) {
+      return [];
+    }
+  });
 
   const { weather, setWeather } = useWeather();
   const searchDebounceRef = useRef(null);
@@ -821,7 +1029,18 @@ const Notes = () => {
   }, []);
 
   const handleDeleteNote = useCallback(async (id) => { await deleteDoc(doc(db, "notes", id)); }, []);
-  const openView = useCallback((note) => { navigate(`/notes/${note.id}`); }, [navigate]);
+  const openView = useCallback((note) => {
+    if (note?.id) {
+      try {
+        const existing = JSON.parse(localStorage.getItem("recentNotes") || "[]");
+        const filtered = existing.filter((id) => id !== note.id);
+        const updated = [note.id, ...filtered].slice(0, 10);
+        localStorage.setItem("recentNotes", JSON.stringify(updated));
+        setRecentNoteIds(updated);
+      } catch (e) {}
+    }
+    navigate(`/notes/${note.id}`);
+  }, [navigate]);
 
   const handleSearchChange = useCallback((e) => {
     const value = e.target.value; setSearchDisplayValue(value);
@@ -871,395 +1090,447 @@ const Notes = () => {
     return { pinnedNotes: pinned, unpinnedNotes: unpinned };
   }, [sortedNotes]);
 
+  const allNotesCount = notes.length;
+  const pinnedNotesCount = useMemo(() => notes.filter((n) => Boolean(n.pinned)).length, [notes]);
+  const sharedNotesCount = useMemo(() => {
+    return notes.filter((n) => 
+      (n.labels || []).includes("Shared") || 
+      (n.sharedWith && n.sharedWith.length > 0) || 
+      (user && !n.owners?.includes(user.uid))
+    ).length;
+  }, [notes, user]);
+
+  const desktopCategoryNavItems = useMemo(() => {
+    return [
+      { id: "All", label: "All", icon: <GridViewIcon sx={{ fontSize: 18 }} />, count: allNotesCount },
+      { id: "Pinned", label: "Pinned", icon: <PushPinIcon sx={{ fontSize: 18, transform: "rotate(45deg)" }} />, count: pinnedNotesCount },
+      { id: "Shared", label: "Shared", icon: <ShareIcon sx={{ fontSize: 18 }} />, count: sharedNotesCount },
+      ...labelsFromNotes.map((lbl) => ({
+        id: lbl,
+        label: lbl,
+        icon: <LabelIcon sx={{ fontSize: 18 }} />,
+        count: notes.filter((n) => (n.labels || []).includes(lbl)).length,
+      })),
+    ];
+  }, [allNotesCount, pinnedNotesCount, sharedNotesCount, labelsFromNotes, notes]);
+
+  const recentNotes = useMemo(() => {
+    if (!notes || notes.length === 0) return [];
+    const found = [];
+    const usedIds = new Set();
+
+    // First, fill from recentNoteIds in order
+    for (const id of recentNoteIds) {
+      const matched = notes.find((n) => n.id === id);
+      if (matched && !usedIds.has(matched.id)) {
+        found.push(matched);
+        usedIds.add(matched.id);
+        if (found.length >= 4) break;
+      }
+    }
+
+    // Fallback: If fewer than 4 recent notes are recorded, populate from latest notes
+    if (found.length < 4) {
+      for (const n of notes) {
+        if (!usedIds.has(n.id)) {
+          found.push(n);
+          usedIds.add(n.id);
+          if (found.length >= 4) break;
+        }
+      }
+    }
+
+    return found.slice(0, 4);
+  }, [notes, recentNoteIds]);
+
   return (
     <ThemeProvider theme={theme}>
       <BetaAccessGuard>
-        <Box sx={{ p: { xs: 3, md: 4, lg: 5 }, px: { xs: 2, md: 4, lg: 6 }, backgroundColor: theme.palette.background.default, color: theme.palette.text.primary, minHeight: "100vh", height: "auto", maxWidth: isDesktop ? 1680 : 700, mx: "auto", mt: { xs: 4.5, md: 2 }, position: "relative" }}>
-{isDesktop ? (
+        <Box
+          component={motion.div}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.28, ease: "easeOut" }}
+          sx={{
+            p: { xs: 2.5, sm: 3, md: 2, lg: 2 },
+            px: { xs: 2, sm: 3, md: 2, lg: 2 },
+            backgroundColor: "transparent",
+            color: theme.palette.text.primary,
+            minHeight: "100vh",
+            height: "auto",
+            maxWidth: isDesktop ? "100%" : 700,
+            mx: "auto",
+            pt: { xs: 12, md: 5 },
+            pb: { xs: 12, md: 6 },
+            boxSizing: "border-box",
+            position: "relative",
+          }}
+        >
+          {isDesktop ? (
             // ─── DESKTOP TWO-SECTION LAYOUT ───
-            // Left: App bar, Search & Filter, Tabs in list form
-            // Right: Notes cards in 3x row grid
+            // Left: Unified Persistent NotesDesktopSidebar
+            // Right: Notes cards in Bento grid with morph transition
             <Box
               sx={{
                 display: "flex",
                 flexDirection: "row",
-                gap: { md: 4, lg: 5 },
+                gap: { md: 3.5, lg: 4.5 },
                 alignItems: "flex-start",
                 width: "100%",
-                mt: 1,
               }}
             >
-              {/* ─── LEFT SECTION: App bar, Search & Filter, Tabs in list form ─── */}
+              {/* ─── LEFT SECTION: Categories & Labels Navigation (Matching Reference) ─── */}
               <Box
                 sx={{
-                  width: { md: 320, lg: 350 },
+                  width: { md: 260, lg: 260 },
                   flexShrink: 0,
                   display: "flex",
                   flexDirection: "column",
-                  gap: 2.5,
+                  gap: 1.5,
                   position: "sticky",
-                  top: 24,
+                  top: 30,
                   maxHeight: "calc(100vh - 48px)",
                   overflowY: "auto",
                   scrollbarWidth: "none",
                   "&::-webkit-scrollbar": { display: "none" },
-                  pr: 1,
+                  pr: 0.5,
                 }}
               >
-                {/* App Bar / Header */}
-                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <Typography variant="h4" fontWeight="bold" sx={{ color: mode === "dark" ? "#fff" : "#000" }}>
-                    Notes
-                  </Typography>
-                  <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
-                    <NotificationsPage />
-                  </Box>
-                </Box>
-
-                {/* Create New Note Button */}
-                <Button
-                  variant="contained"
-                  onClick={() => navigate(`/notes/new/workspace`)}
-                  startIcon={<AddIcon />}
+                {/* ── Top Header: Notes Page Title & New Note Button ── */}
+                <Box
                   sx={{
-                    py: 1.2,
-                    borderRadius: 7,
-                    textTransform: "none",
-                    fontWeight: 700,
-                    fontSize: "0.92rem",
-                    bgcolor: mode === "dark" ? "#ffffff" : "#0f172a",
-                    color: mode === "dark" ? "#000000" : "#ffffff",
-                    boxShadow: mode === "dark"
-                      ? "0 4px 16px rgba(255, 255, 255, 0.15)"
-                      : "0 4px 16px rgba(0, 0, 0, 0.2)",
-                    "&:hover": {
-                      bgcolor: mode === "dark" ? "#e2e8f0" : "#1e293b",
-                    },
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    px: 0.5,
+                    mb: 0.5,
                   }}
                 >
-                  Create New Note
-                </Button>
+                  <Typography
+                    variant="h5"
+                    fontWeight={800}
+                    sx={{
+                      letterSpacing: -0.4,
+                      color: mode === "dark" ? "#ffffff" : "#0f172a",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1,
+                    }}
+                  >
+                    Notes
+                  </Typography>
 
-                {/* Search Field & Filter Button */}
-                <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+                  <Button
+                    variant="contained"
+                    onClick={() => navigate("/notes/new/workspace")}
+                    startIcon={<AddIcon sx={{ fontSize: 17 }} />}
+                    size="small"
+                    sx={{
+                      borderRadius: 5,
+                      px: 1.8,
+                      py: 0.6,
+                      textTransform: "none",
+                      fontWeight: 700,
+                      fontSize: "0.82rem",
+                      bgcolor: mode === "dark" ? "#ffffff" : "#000000",
+                      color: mode === "dark" ? "#000000" : "#ffffff",
+                      boxShadow: "none",
+                      transition: "all 0.18s ease",
+                      "&:hover": {
+                        bgcolor: mode === "dark" ? "#e2e8f0" : "#1e293b",
+                        transform: "translateY(-1px)",
+                      },
+                    }}
+                  >
+                    New Note
+                  </Button>
+                </Box>
+
+                {/* Search Bar & Circular Filter Button Row */}
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                   <TextField
+                    fullWidth
                     size="small"
                     placeholder="Search notes..."
-                    variant="outlined"
                     value={searchDisplayValue}
                     onChange={handleSearchChange}
                     InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <SearchIcon sx={{ color: mode === "dark" ? "rgba(255, 255, 255, 0.5)" : "rgba(0, 0, 0, 0.4)", mr: 1, fontSize: "1.25rem" }} />
+                       startAdornment: (<InputAdornment position="start"><SearchIcon sx={{ color: mode === "dark" ? "rgba(255, 255, 255, 0.5)" : "rgba(0, 0, 0, 0.4)", mr: 1, fontSize: "1.25rem" }} /></InputAdornment>),
+                      endAdornment: searchDisplayValue ? (
+                        <InputAdornment position="end">
+                          <IconButton
+                            size="small"
+                            onClick={() => {
+                              setSearchDisplayValue("");
+                              setSearchTerm("");
+                            }}
+                            sx={{ p: 0.3 }}
+                          >
+                            <ClearIcon sx={{ fontSize: 16 }} />
+                          </IconButton>
                         </InputAdornment>
-                      )
+                      ) : null,
                     }}
-                    sx={{
-                      flex: 1,
-                      "& .MuiOutlinedInput-root": {
-                        color: mode === "dark" ? "#fff" : "#111",
-                        borderRadius: 7,
-                        height: 42,
-                        backdropFilter: "blur(10px)",
-                        backgroundColor: mode === "dark" ? "rgba(0, 0, 0, 0.2)" : "rgba(255, 255, 255, 0.6)",
-                        boxShadow: mode === "dark" ? `inset 0 1px 2px rgba(255, 255, 255, 0.11)` : `inset 0 1px 1px rgba(255,255,255,0.8)`,
-                        border: "none",
-                        "& fieldset": { border: "none" },
-                      },
-                      "& .MuiOutlinedInput-input": { py: 1, fontSize: "0.88rem" }
-                    }}
+                            sx={{
+                              width: "100%",
+                              "& .MuiOutlinedInput-root": {
+                                color: mode === "dark" ? "#fff" : "#111", borderRadius: 8, height: 44, backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.04)",
+                                boxShadow: mode === "dark" ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
+                                border: "0px solid", borderColor: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)", transition: "all 0.2s ease-in-out", "& fieldset": { border: "none" },
+                                "&:hover": { backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.05)" },
+                                "&.Mui-focused": { backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.04)" : "rgba(255, 255, 255, 0.8)" }
+                              },
+                              "& .MuiOutlinedInput-input": { py: 1.2, fontSize: "0.9rem" }
+                            }}
                   />
 
-                  <IconButton
-                    onClick={() => setFilterDrawerOpen(true)}
-                    sx={{
-                      width: 42,
-                      height: 42,
-                      borderRadius: 7,
-                      bgcolor: mode === "dark" ? "rgba(0, 0, 0, 0.2)" : "rgba(255, 255, 255, 0.6)",
-                      color: mode === "dark" ? "rgba(255, 255, 255, 0.8)" : "rgba(0, 0, 0, 0.7)",
-                      backdropFilter: "blur(10px)",
-                      "&:hover": {
-                        bgcolor: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.05)",
-                      }
-                    }}
-                  >
-                    <FilterListIcon fontSize="small" />
-                  </IconButton>
+                  <Tooltip title="Filter notes">
+                    <IconButton
+                      onClick={(e) => setFilterMenuAnchor(e.currentTarget)}
+                      size="small"
+                      sx={{
+                        width: 42,
+                        height: 42,
+                        flexShrink: 0,
+                        borderRadius: "50%",
+                        backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.04)",
+                        boxShadow: mode === "dark" ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
+                        border: `0px solid ${
+                          Boolean(filterMenuAnchor)
+                            ? mode === "dark"
+                              ? "rgba(255, 255, 255, 0.22)"
+                              : "rgba(0, 0, 0, 0.18)"
+                            : mode === "dark"
+                              ? "rgba(255, 255, 255, 0.08)"
+                              : "rgba(0, 0, 0, 0.08)"
+                        }`,
+                        color: Boolean(filterMenuAnchor)
+                          ? mode === "dark"
+                            ? "#ffffff"
+                            : "#000000"
+                          : mode === "dark"
+                            ? "rgba(255, 255, 255, 0.8)"
+                            : "rgba(0, 0, 0, 0.75)",
+                        transform: Boolean(filterMenuAnchor) ? "scale(1.06)" : "scale(1)",
+                        transition: "all 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+                        "&:hover": {
+                          bgcolor: mode === "dark" ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.08)",
+                          transform: "scale(1.08)",
+                        },
+                      }}
+                    >
+                      <FilterListIcon sx={{ fontSize: 18 }} />
+                    </IconButton>
+                  </Tooltip>
                 </Box>
 
-                {/* Tabs in List Form */}
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                  <Typography variant="caption" sx={{ textTransform: "uppercase", fontWeight: 800, color: "text.secondary", letterSpacing: 1, px: 1 }}>
-                    Categories & Labels
-                  </Typography>
-                  <List dense sx={{ width: "100%", p: 0, display: "flex", flexDirection: "column", gap: 0.6 }}>
-                    {["All", "Pinned", "Shared", ...labels].map((label) => {
-                      const isSelected = selectedLabelFilter === label;
-                      const count = label === "All"
-                        ? notes.length
-                        : label === "Pinned"
-                        ? notes.filter(n => n.pinned).length
-                        : label === "Shared"
-                        ? notes.filter(n => (n.labels || []).includes("Shared")).length
-                        : notes.filter(n => (n.labels || []).includes(label)).length;
-
-                      return (
-                        <ListItem
-                          key={label}
-                          onClick={() => setSelectedLabelFilter(label)}
-                          sx={{
-                            borderRadius: 4,
-                            px: 1.8,
-                            py: 1.1,
-                            cursor: "pointer",
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
+                {/* Vertical Categories & Labels Navigation List */}
+                <Stack spacing={0.6} sx={{ mt: 1.5, mb: 0.5, px: 0 }}>
+                  {desktopCategoryNavItems.map((item) => {
+                    const isSelected = selectedLabelFilter === item.id;
+                    return (
+                      <Box
+                        key={item.id}
+                        onClick={() => setSelectedLabelFilter(item.id)}
+                        sx={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          px: 2,
+                          py: 0.8,
+                          borderRadius: "24px",
+                          cursor: "pointer",
+                          userSelect: "none",
+                          transition: "all 0.16s cubic-bezier(0.16, 1, 0.3, 1)",
+                          bgcolor: isSelected
+                            ? mode === "dark"
+                              ? "rgba(255, 255, 255, 0.04)"
+                              : "rgba(0, 0, 0, 0.06)"
+                            : "transparent",
+                          color: isSelected
+                            ? mode === "dark"
+                              ? "#ffffff"
+                              : "#000000"
+                            : mode === "dark"
+                            ? "rgba(255, 255, 255, 0.75)"
+                            : "rgba(0, 0, 0, 0.75)",
+                          "&:hover": {
                             bgcolor: isSelected
-                              ? mode === "dark" ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.08)"
-                              : "transparent",
+                              ? mode === "dark"
+                                ? "rgba(255, 255, 255, 0.18)"
+                                : "rgba(0, 0, 0, 0.11)"
+                              : mode === "dark"
+                              ? "rgba(255, 255, 255, 0.05)"
+                              : "rgba(0, 0, 0, 0.04)",
+                              transform: "translateX(2px)",
+                          },
+                        }}
+                      >
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
+                          <Box
+                            sx={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              color: isSelected
+                                ? mode === "dark"
+                                  ? "#ffffff"
+                                  : "#000000"
+                                : mode === "dark"
+                                ? "rgba(255, 255, 255, 0.6)"
+                                : "rgba(0, 0, 0, 0.55)",
+                            }}
+                          >
+                            {item.icon}
+                          </Box>
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              fontWeight: isSelected ? 800 : 600,
+                              fontSize: "0.92rem",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                              color: isSelected
+                                ? mode === "dark"
+                                  ? "#ffffff"
+                                  : "#000000"
+                                : mode === "dark"
+                                ? "rgba(255, 255, 255, 0.45)"
+                                : "rgba(0, 0, 0, 0.45)",
+                            }}
+                          >
+                            {item.label}
+                          </Typography>
+                        </Box>
+
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            fontWeight: isSelected ? 800 : 600,
+                            fontSize: "0.85rem",
                             color: isSelected
-                              ? mode === "dark" ? "#ffffff" : "#000000"
-                              : mode === "dark" ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.65)",
-                            fontWeight: isSelected ? 800 : 500,
-                            transition: "all 0.18s ease",
-                            "&:hover": {
-                              bgcolor: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.04)",
-                            },
+                              ? mode === "dark"
+                                ? "#ffffff"
+                                : "#000000"
+                              : mode === "dark"
+                              ? "rgba(255, 255, 255, 0.45)"
+                              : "rgba(0, 0, 0, 0.45)",
+                            ml: 1,
                           }}
                         >
-                          <Box sx={{ display: "flex", alignItems: "center", gap: 1.2 }}>
-                            {label === "All" && <ViewModuleIcon sx={{ fontSize: 18 }} />}
-                            {label === "Pinned" && <PushPinIcon sx={{ fontSize: 18 }} />}
-                            {label === "Shared" && <ShareIcon sx={{ fontSize: 18 }} />}
-                            {!["All", "Pinned", "Shared"].includes(label) && <LabelIcon sx={{ fontSize: 18 }} />}
-                            <Typography variant="body2" sx={{ fontWeight: "inherit", fontSize: "0.88rem" }}>
-                              {label === "Pinned" ? "Pinned" : label}
-                            </Typography>
-                          </Box>
-                          <Typography variant="caption" sx={{ opacity: 0.65, fontWeight: 700, fontSize: "0.78rem" }}>
-                            {count}
-                          </Typography>
-                        </ListItem>
-                      );
-                    })}
-                  </List>
-                </Box>
+                          {item.count}
+                        </Typography>
+                      </Box>
+                    );
+                  })}
+                </Stack>
 
-                {/* Notes Stream with Full Details Preview in Left Sidebar */}
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 1, mt: 1 }}>
-                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", px: 1 }}>
+                {/* ── Section: Last 4 Recently Opened Notes ── */}
+                {recentNotes.length > 0 && (
+                  <>
                     <Typography
                       variant="caption"
                       sx={{
                         textTransform: "uppercase",
                         fontWeight: 800,
-                        color: "text.secondary",
-                        letterSpacing: 1,
+                        letterSpacing: "0.08em",
+                        fontSize: "0.72rem",
+                        color: mode === "dark" ? "rgba(255, 255, 255, 0.45)" : "rgba(0, 0, 0, 0.45)",
+                        px: 1,
+                        mt: 2.5,
+                        mb: 0.6,
+                        display: "block",
                       }}
                     >
-                      Recent Notes
+                      Recently Opened
                     </Typography>
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        fontWeight: 700,
-                        fontSize: "0.75rem",
-                        color: "text.secondary",
-                        bgcolor: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.05)",
-                        px: 0.9,
-                        py: 0.2,
-                        borderRadius: 3,
-                      }}
-                    >
-                      {sortedNotes.length}
-                    </Typography>
-                  </Box>
 
-                  <Box
-                    sx={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 1.2,
-                      maxHeight: "calc(100vh - 440px)",
-                      minHeight: 200,
-                      overflowY: "auto",
-                      pr: 0.8,
-                      scrollbarWidth: "thin",
-                      scrollbarColor: mode === "dark"
-                        ? "rgba(255, 255, 255, 0.12) transparent"
-                        : "rgba(0, 0, 0, 0.12) transparent",
-                      "&::-webkit-scrollbar": { width: 5 },
-                      "&::-webkit-scrollbar-thumb": {
-                        backgroundColor: mode === "dark"
-                          ? "rgba(255, 255, 255, 0.12)"
-                          : "rgba(0, 0, 0, 0.12)",
-                        borderRadius: 10,
-                      },
-                    }}
-                  >
-                    {sortedNotes.slice(0, 20).map((noteItem) => {
-                      const snippet = cleanMarkdownSnippet(noteItem.content);
-                      const wCount = noteItem.content?.trim()
-                        ? noteItem.content.trim().split(/\s+/).filter(Boolean).length
-                        : 0;
-                      const rTime = Math.max(1, Math.ceil(wCount / 200));
-                      const dateStr = formatNoteDate(noteItem.createdAt);
-
-                      return (
-                        <Box
-                          key={`side-${noteItem.id}`}
-                          onClick={() => openView(noteItem)}
-                          sx={{
-                            borderRadius: 4.5,
-                            p: 1.8,
-                            cursor: "pointer",
-                            background: mode === "dark"
-                              ? "linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.015) 100%)"
-                              : "linear-gradient(135deg, rgba(0, 0, 0, 0.025) 0%, rgba(0, 0, 0, 0.01) 100%)",
-                            boxShadow: mode === "dark"
-                              ? "0 4px 16px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.06)"
-                              : "0 4px 16px rgba(0, 0, 0, 0.03), inset 0 1px 1px rgba(255, 255, 255, 0.8)",
-                            border: "none",
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 0.8,
-                            transition: "all 0.18s cubic-bezier(0.4, 0, 0.2, 1)",
-                            "&:hover": {
-                              background: mode === "dark"
-                                ? "rgba(255, 255, 255, 0.08)"
-                                : "rgba(0, 0, 0, 0.04)",
-                              transform: "translateY(-1px)",
-                            },
-                          }}
-                        >
-                          {/* Title & Pin */}
-                          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 1 }}>
-                            <Typography
-                              variant="body2"
-                              fontWeight={700}
-                              sx={{
-                                color: mode === "dark" ? "#ffffff" : "#0f172a",
-                                fontSize: "0.88rem",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
-                                flex: 1,
-                              }}
-                            >
-                              {noteItem.title?.trim() || "Untitled Note"}
-                            </Typography>
-                            {noteItem.pinned && (
-                              <PushPinIcon
+                    <Stack spacing={0.5}>
+                      {recentNotes.map((recNote) => {
+                        const dateStr = formatNoteDate(recNote.createdAt);
+                        return (
+                          <Box
+                            key={recNote.id}
+                            onClick={() => openView(recNote)}
+                            sx={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              px: 1.8,
+                              py: 0.9,
+                              borderRadius: "20px",
+                              cursor: "pointer",
+                              userSelect: "none",
+                              transition: "all 0.16s cubic-bezier(0.16, 1, 0.3, 1)",
+                              bgcolor: "transparent",
+                              color: mode === "dark" ? "rgba(255, 255, 255, 0.85)" : "rgba(0, 0, 0, 0.85)",
+                              "&:hover": {
+                                bgcolor: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.05)",
+                                transform: "translateX(2px)",
+                              },
+                            }}
+                          >
+                            <Box sx={{ display: "flex", alignItems: "center", gap: 1.2, minWidth: 0, flex: 1 }}>
+                              <DescriptionOutlinedIcon
                                 sx={{
-                                  fontSize: 14,
-                                  color: mode === "dark" ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.6)",
-                                  transform: "rotate(45deg)",
+                                  fontSize: 16,
+                                  color: mode === "dark" ? "rgba(255, 255, 255, 0.45)" : "rgba(0, 0, 0, 0.45)",
                                   flexShrink: 0,
                                 }}
                               />
+                              <Typography
+                                variant="body2"
+                                sx={{
+                                  fontWeight: 600,
+                                  fontSize: "0.86rem",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                  flex: 1,
+                                }}
+                              >
+                                {recNote.title?.trim() || "Untitled Note"}
+                              </Typography>
+                            </Box>
+
+                            {dateStr && (
+                              <Typography
+                                variant="caption"
+                                sx={{
+                                  fontSize: "0.72rem",
+                                  fontWeight: 600,
+                                  color: mode === "dark" ? "rgba(255, 255, 255, 0.4)" : "rgba(0, 0, 0, 0.4)",
+                                  ml: 1,
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {dateStr}
+                              </Typography>
                             )}
                           </Box>
-
-                          {/* Snippet Preview */}
-                          <Typography
-                            variant="caption"
-                            sx={{
-                              color: mode === "dark" ? "rgba(255, 255, 255, 0.55)" : "rgba(0, 0, 0, 0.55)",
-                              fontSize: "0.78rem",
-                              lineHeight: 1.45,
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              display: "-webkit-box",
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: "vertical",
-                            }}
-                          >
-                            {snippet || "No additional text"}
-                          </Typography>
-
-                          {/* Details Preview Row: Word count & reading time, Date */}
-                          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mt: 0.3 }}>
-                            <Typography
-                              variant="caption"
-                              sx={{
-                                color: mode === "dark" ? "rgba(255, 255, 255, 0.45)" : "rgba(0, 0, 0, 0.45)",
-                                fontWeight: 600,
-                                fontSize: "0.72rem",
-                              }}
-                            >
-                              {wCount > 0 ? `${wCount} words • ${rTime}m read` : dateStr}
-                            </Typography>
-
-                            <Typography
-                              variant="caption"
-                              sx={{
-                                color: mode === "dark" ? "rgba(255, 255, 255, 0.4)" : "rgba(0, 0, 0, 0.4)",
-                                fontWeight: 600,
-                                fontSize: "0.72rem",
-                              }}
-                            >
-                              {wCount > 0 ? dateStr : ""}
-                            </Typography>
-                          </Box>
-
-                          {/* Label Tags */}
-                          {noteItem.labels && noteItem.labels.length > 0 && (
-                            <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap", mt: 0.2 }}>
-                              {noteItem.labels.slice(0, 2).map((lbl) => (
-                                <Chip
-                                  key={lbl}
-                                  label={lbl}
-                                  size="small"
-                                  sx={{
-                                    height: 18,
-                                    fontSize: "0.68rem",
-                                    fontWeight: 600,
-                                    borderRadius: 2,
-                                    px: 0.3,
-                                    background: mode === "dark"
-                                      ? "rgba(255, 255, 255, 0.08)"
-                                      : "rgba(0, 0, 0, 0.05)",
-                                    color: mode === "dark"
-                                      ? "rgba(255, 255, 255, 0.65)"
-                                      : "rgba(0, 0, 0, 0.65)",
-                                    border: "none",
-                                    "& .MuiChip-label": { px: 0.8 },
-                                  }}
-                                />
-                              ))}
-                              {noteItem.labels.length > 2 && (
-                                <Typography
-                                  variant="caption"
-                                  sx={{
-                                    color: mode === "dark" ? "rgba(255, 255, 255, 0.4)" : "rgba(0, 0, 0, 0.4)",
-                                    fontSize: "0.68rem",
-                                    fontWeight: 600,
-                                  }}
-                                >
-                                  +{noteItem.labels.length - 2}
-                                </Typography>
-                              )}
-                            </Box>
-                          )}
-                        </Box>
-                      );
-                    })}
-                  </Box>
-                </Box>
+                        );
+                      })}
+                    </Stack>
+                  </>
+                )}
               </Box>
 
-              {/* ─── RIGHT SECTION: Notes cards in Bento grid ─── */}
-              <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2.5 }}>
-                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", px: 0.5 }}>
-                  <Typography variant="h6" fontWeight={800} sx={{ fontSize: "1.2rem" }}>
-                    {selectedLabelFilter === "All" ? "All Notes" : `${selectedLabelFilter} Notes`}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 700 }}>
-                    {sortedNotes.length} {sortedNotes.length === 1 ? "note" : "notes"}
-                  </Typography>
+              {/* ─── RIGHT SECTION: Notes cards in Bento grid with morph transition ─── */}
+              <Box
+                component={motion.div}
+                initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: -6, filter: "blur(2px)" }}
+                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2.5, pt: 2 }}
+              >
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", px: 0.5, mb: 0.5 }}>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                    <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 700 }}>
+                      {sortedNotes.length} {sortedNotes.length === 1 ? "note" : "notes"}
+                    </Typography>
+                  </Box>
                 </Box>
 
                 {loading ? (
@@ -1275,10 +1546,20 @@ const Notes = () => {
                   <Box
                     sx={{
                       display: "grid",
-                      gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-                      gridAutoRows: "195px",
+                      gridTemplateColumns: {
+                        xs: "repeat(1, minmax(0, 1fr))",
+                        sm: "repeat(2, minmax(0, 1fr))",
+                        md: "repeat(2, minmax(0, 1fr))",
+                        lg: "repeat(3, minmax(0, 1fr))",
+                        xl: "repeat(4, minmax(0, 1fr))",
+                        "@media (min-width: 1800px)": "repeat(5, minmax(0, 1fr))",
+                        "@media (min-width: 2200px)": "repeat(6, minmax(0, 1fr))",
+                        "@media (min-width: 2600px)": "repeat(7, minmax(0, 1fr))",
+                        "@media (min-width: 3000px)": "repeat(8, minmax(0, 1fr))",
+                      },
+                      gridAutoRows: "210px",
                       gridAutoFlow: "dense",
-                      gap: 2.5,
+                      gap: 1.5,
                       width: "100%",
                     }}
                   >
@@ -1954,146 +2235,404 @@ const Notes = () => {
           </SwipeableDrawer>
 
           {/* DESKTOP CONTEXT MENU DROPDOWN */}
+<Menu
+  anchorEl={desktopMenuAnchor}
+  open={Boolean(desktopMenuAnchor)}
+  onClose={() => {
+    setDesktopMenuAnchor(null);
+    setDesktopMenuNote(null);
+  }}
+  anchorOrigin={{
+    vertical: "bottom",
+    horizontal: "right",
+  }}
+  transformOrigin={{
+    vertical: "top",
+    horizontal: "right",
+  }}
+  slotProps={{
+    paper: {
+      sx: {
+        mt: 1,
+        p: 0.7,
+        px: 0,
+        minWidth: 195,
+        borderRadius: 6,
+        overflow: "hidden",
+        backgroundImage: "none",
+        bgcolor:
+          mode === "dark"
+            ? "rgba(0, 0, 0, 0.26)"
+            : "rgba(255, 255, 255, 0.41)",
+        backdropFilter: "blur(28px) saturate(180%)",
+        WebkitBackdropFilter: "blur(28px) saturate(180%)",
+        border: "1px solid",
+        borderColor: mode === "dark" ? "#f1f1f111" : "#00000012",
+        color: mode === "dark" ? "#dcdcdc" : "#000",
+
+        "& .MuiMenu-list": {
+          p: 0,
+          display: "flex",
+          flexDirection: "column",
+          gap: "0px",
+        },
+
+        "& .MuiDivider-root": {
+          my: 0.5,
+          mx: 0.75,
+          borderColor:
+            mode === "dark"
+              ? "rgba(255,255,255,0.09)"
+              : "rgba(0,0,0,0.07)",
+        },
+      },
+    },
+  }}
+>
+  {[
+    {
+      label: "Edit",
+      icon: <EditIcon />,
+      action: () => {
+        const targetNote = desktopMenuNote;
+        setDesktopMenuAnchor(null);
+        setDesktopMenuNote(null);
+        if (targetNote) navigate(`/notes/${targetNote.id}/workspace`);
+      },
+    },
+    {
+      label: "Add Tags",
+      icon: <LabelIcon />,
+      action: () => {
+        const targetNote = desktopMenuNote;
+        setDesktopMenuAnchor(null);
+        setDesktopMenuNote(null);
+        if (targetNote) {
+          setSelectedNote(targetNote);
+          setAddLabelDrawerOpen(true);
+        }
+      },
+    },
+    {
+      label: "Share",
+      icon: <ShareIcon />,
+      action: () => {
+        const targetNote = desktopMenuNote;
+        setDesktopMenuAnchor(null);
+        setDesktopMenuNote(null);
+        if (targetNote) {
+          setSelectedNote(targetNote);
+          setAddCollaboratorDrawerOpen(true);
+          fetchCurrentUsersFriends();
+        }
+      },
+    },
+    {
+      label: desktopMenuNote?.pinned ? "Unpin Note" : "Pin Note",
+      icon: <PushPinIcon />,
+      action: () => {
+        const targetNote = desktopMenuNote;
+        setDesktopMenuAnchor(null);
+        setDesktopMenuNote(null);
+        if (targetNote) handlePinNote(targetNote);
+      },
+    },
+    {
+      label: "Info",
+      icon: <InfoIcon />,
+      action: () => {
+        const targetNote = desktopMenuNote;
+        setDesktopMenuAnchor(null);
+        setDesktopMenuNote(null);
+        if (targetNote) {
+          setInfoNote(targetNote);
+          setInfoDrawerOpen(true);
+        }
+      },
+    },
+  ].map((item) => (
+    <MenuItem
+      key={item.label}
+      onClick={item.action}
+      sx={{
+        minHeight: 44,
+        pr: 1,
+        pl: 0.1,
+        py: 0.7,
+        borderRadius: 4.5,
+        gap: 1.05,
+        transition: "background-color 160ms ease, transform 160ms ease",
+        "&:hover": {
+          bgcolor:
+            mode === "dark"
+              ? "rgba(255,255,255,0.07)"
+              : "rgba(20,35,55,0.045)",
+        },
+        "&:active": {
+          transform: "scale(0.985)",
+        },
+      }}
+    >
+      <ListItemIcon
+        sx={{
+          borderRadius: "11px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "text.secondary",
+          "& .MuiSvgIcon-root": {
+            fontSize: 20,
+          },
+        }}
+      >
+        {item.icon}
+      </ListItemIcon>
+
+      <ListItemText
+        primary={item.label}
+        primaryTypographyProps={{
+          fontSize: "0.875rem",
+          fontWeight: 600,
+          letterSpacing: "-0.01em",
+          color: "text.secondary",
+        }}
+      />
+    </MenuItem>
+  ))}
+
+  <Divider />
+
+  <MenuItem
+    onClick={() => {
+      const targetNote = desktopMenuNote;
+      setDesktopMenuAnchor(null);
+      setDesktopMenuNote(null);
+      if (targetNote) {
+        setNoteToDelete(targetNote);
+        setDeleteDialogOpen(true);
+      }
+    }}
+    sx={{
+      minHeight: 44,
+      pr: 1,
+      pl: 0.1,
+      py: 0.7,
+      borderRadius: 4.5,
+      gap: 1.05,
+      color: "error.main",
+      transition: "background-color 160ms ease, transform 160ms ease",
+      "&:hover": {
+        bgcolor: "rgba(244, 67, 54, 0.08)",
+      },
+      "&:active": {
+        transform: "scale(0.985)",
+      },
+    }}
+  >
+    <ListItemIcon
+      sx={{
+        borderRadius: "11px",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        color: "error.main",
+        "& .MuiSvgIcon-root": {
+          fontSize: 20,
+        },
+      }}
+    >
+      <DeleteOutlineIcon />
+    </ListItemIcon>
+
+    <ListItemText
+      primary="Delete"
+      primaryTypographyProps={{
+        fontSize: "0.875rem",
+        fontWeight: 600,
+        color: "error.main",
+        letterSpacing: "-0.01em",
+      }}
+    />
+  </MenuItem>
+</Menu>
+
+          {/* DESKTOP FILTER & SORT MENU */}
           <Menu
-            anchorEl={desktopMenuAnchor}
-            open={Boolean(desktopMenuAnchor)}
-            onClose={() => {
-              setDesktopMenuAnchor(null);
-              setDesktopMenuNote(null);
+            anchorEl={filterMenuAnchor}
+            open={Boolean(filterMenuAnchor)}
+            onClose={() => setFilterMenuAnchor(null)}
+            TransitionComponent={FluidMenuTransition}
+            anchorOrigin={{
+              vertical: "bottom",
+              horizontal: "right",
             }}
-            transformOrigin={{ horizontal: "right", vertical: "top" }}
-            anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
-            PaperProps={{
-              elevation: 8,
-              sx: {
-                borderRadius: 4,
-                minWidth: 195,
-                p: 0.8,
-                background: mode === "dark" ? "rgba(24, 24, 27, 0.88)" : "rgba(255, 255, 255, 0.94)",
-                backdropFilter: "blur(20px) saturate(160%)",
-                WebkitBackdropFilter: "blur(20px) saturate(160%)",
-                border: `1px solid ${mode === "dark" ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.08)"}`,
-                boxShadow: mode === "dark"
-                  ? "0 16px 40px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.1)"
-                  : "0 16px 40px rgba(0, 0, 0, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.9)",
-                "& .MuiMenuItem-root": {
-                  borderRadius: 2.5,
-                  py: 0.9,
-                  px: 1.4,
-                  my: 0.2,
-                  fontSize: "0.88rem",
-                  fontWeight: 600,
-                  gap: 1.2,
-                  transition: "all 0.15s ease",
-                  color: mode === "dark" ? "rgba(255,255,255,0.85)" : "rgba(0,0,0,0.8)",
-                  "&:hover": {
-                    backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.05)",
+            transformOrigin={{
+              vertical: "top",
+              horizontal: "right",
+            }}
+            slotProps={{
+              paper: {
+                elevation: 0,
+                sx: {
+                  mt: 1,
+                  p: 0.6,
+                  width: 260,
+                  maxWidth: "calc(100vw - 32px)",
+                  borderRadius: 6,
+                  overflow: "hidden",
+                  backgroundImage: "none",
+                  bgcolor:
+                    mode === "dark"
+                      ? "rgba(18, 18, 18, 0.78)"
+                      : "rgba(255, 255, 255, 0.78)",
+                  backdropFilter: "blur(28px) saturate(180%)",
+                  WebkitBackdropFilter: "blur(28px) saturate(180%)",
+                  border: "1px solid",
+                  borderColor:
+                    mode === "dark"
+                      ? "rgba(255, 255, 255, 0.08)"
+                      : "rgba(0, 0, 0, 0.08)",
+                  boxShadow:
+                    mode === "dark"
+                      ? "0 22px 45px -10px rgba(0, 0, 0, 0.8), inset 0 1px 1px rgba(255, 255, 255, 0.12)"
+                      : "0 22px 45px -10px rgba(0, 0, 0, 0.15), inset 0 1px 2px rgba(255, 255, 255, 0.85)",
+                  color: mode === "dark" ? "#dcdcdc" : "#000",
+
+                  "& .MuiMenu-list": {
+                    p: 0,
+                    display: "grid",
+                    gridTemplateColumns: "repeat(4, 1fr)",
+                    gap: "2px",
                   },
                 },
               },
             }}
           >
-            <MenuItem
-              onClick={() => {
-                const targetNote = desktopMenuNote;
-                setDesktopMenuAnchor(null);
-                setDesktopMenuNote(null);
-                if (targetNote) navigate(`/notes/${targetNote.id}/workspace`);
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 26, color: "inherit" }}>
-                <EditIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText primaryTypographyProps={{ fontSize: "0.86rem", fontWeight: 600 }}>Edit</ListItemText>
-            </MenuItem>
+            {[
+              {
+                value: "newest",
+                label: "Newest",
+                icon: <ScheduleRoundedIcon />,
+              },
+              {
+                value: "oldest",
+                label: "Oldest",
+                icon: <HistoryRoundedIcon />,
+              },
+              {
+                value: "title-asc",
+                label: "A–Z",
+                icon: <SortByAlphaRoundedIcon />,
+              },
+              {
+                value: "title-desc",
+                label: "Z–A",
+                icon: <SwapVertRoundedIcon />,
+              },
+            ].map((item) => {
+              const isSelected = sortOption === item.value;
+              return (
+                <MenuItem
+                  key={item.value}
+                  selected={isSelected}
+                  onClick={() => {
+                    setSortOption(item.value);
+                    setFilterMenuAnchor(null);
+                  }}
+                  sx={{
+                    minWidth: "unset",
+                    width: "100%",
+                    minHeight: 56,
+                    px: 0.5,
+                    py: 0.9,
+                    borderRadius: 4.5,
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 0.5,
+                    position: "relative",
+                    transition:
+                      "background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease, box-shadow 180ms ease",
+                    border: isSelected
+                      ? mode === "dark"
+                        ? "1px solid rgba(255, 255, 255, 0.16)"
+                        : "1px solid rgba(0, 0, 0, 0.12)"
+                      : "1px solid transparent",
+                    "&:hover": {
+                      bgcolor:
+                        mode === "dark"
+                          ? "rgba(255, 255, 255, 0.08)"
+                          : "rgba(0, 0, 0, 0.05)",
+                      transform: "translateY(-1.5px)",
+                    },
+                    "&.Mui-selected": {
+                      bgcolor:
+                        mode === "dark"
+                          ? "rgba(255, 255, 255, 0.16)"
+                          : "rgba(0, 0, 0, 0.09)",
+                      boxShadow:
+                        mode === "dark"
+                          ? "0 4px 12px rgba(0, 0, 0, 0.3)"
+                          : "0 4px 12px rgba(0, 0, 0, 0.06)",
+                      "&:hover": {
+                        bgcolor:
+                          mode === "dark"
+                            ? "rgba(255, 255, 255, 0.22)"
+                            : "rgba(0, 0, 0, 0.13)",
+                        transform: "translateY(-1.5px)",
+                      },
+                    },
+                    "&:active": {
+                      transform: "scale(0.95)",
+                    },
+                  }}
+                >
+                  <ListItemIcon
+                    sx={{
+                      minWidth: "unset !important",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      transition:
+                        "transform 180ms cubic-bezier(0.16, 1, 0.3, 1), color 180ms ease",
+                      transform: isSelected ? "scale(1.08)" : "scale(1)",
+                      color: isSelected
+                        ? mode === "dark"
+                          ? "#ffffff"
+                          : "#000000"
+                        : mode === "dark"
+                          ? "rgba(255, 255, 255, 0.55)"
+                          : "rgba(0, 0, 0, 0.55)",
+                      "& .MuiSvgIcon-root": {
+                        fontSize: 20,
+                      },
+                    }}
+                  >
+                    {item.icon}
+                  </ListItemIcon>
 
-            <MenuItem
-              onClick={() => {
-                const targetNote = desktopMenuNote;
-                setDesktopMenuAnchor(null);
-                setDesktopMenuNote(null);
-                if (targetNote) {
-                  setSelectedNote(targetNote);
-                  setAddLabelDrawerOpen(true);
-                }
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 26, color: "inherit" }}>
-                <LabelIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText primaryTypographyProps={{ fontSize: "0.86rem", fontWeight: 600 }}>Add Tags</ListItemText>
-            </MenuItem>
-
-            <MenuItem
-              onClick={() => {
-                const targetNote = desktopMenuNote;
-                setDesktopMenuAnchor(null);
-                setDesktopMenuNote(null);
-                if (targetNote) {
-                  setSelectedNote(targetNote);
-                  setAddCollaboratorDrawerOpen(true);
-                  fetchCurrentUsersFriends();
-                }
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 26, color: "inherit" }}>
-                <ShareIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText primaryTypographyProps={{ fontSize: "0.86rem", fontWeight: 600 }}>Share</ListItemText>
-            </MenuItem>
-
-            <MenuItem
-              onClick={() => {
-                const targetNote = desktopMenuNote;
-                setDesktopMenuAnchor(null);
-                setDesktopMenuNote(null);
-                if (targetNote) handlePinNote(targetNote);
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 26, color: "inherit" }}>
-                <PushPinIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText primaryTypographyProps={{ fontSize: "0.86rem", fontWeight: 600 }}>
-                {desktopMenuNote?.pinned ? "Unpin Note" : "Pin Note"}
-              </ListItemText>
-            </MenuItem>
-
-            <MenuItem
-              onClick={() => {
-                const targetNote = desktopMenuNote;
-                setDesktopMenuAnchor(null);
-                setDesktopMenuNote(null);
-                if (targetNote) {
-                  setInfoNote(targetNote);
-                  setInfoDrawerOpen(true);
-                }
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 26, color: "inherit" }}>
-                <InfoIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText primaryTypographyProps={{ fontSize: "0.86rem", fontWeight: 600 }}>Info</ListItemText>
-            </MenuItem>
-
-            <Divider sx={{ my: 0.5, borderColor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)" }} />
-
-            <MenuItem
-              onClick={() => {
-                const targetNote = desktopMenuNote;
-                setDesktopMenuAnchor(null);
-                setDesktopMenuNote(null);
-                if (targetNote) {
-                  setNoteToDelete(targetNote);
-                  setDeleteDialogOpen(true);
-                }
-              }}
-              sx={{ color: "error.main !important", "&:hover": { bgcolor: "rgba(244,67,54,0.08) !important" } }}
-            >
-              <ListItemIcon sx={{ minWidth: 26, color: "error.main" }}>
-                <DeleteOutlineIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText primaryTypographyProps={{ fontSize: "0.86rem", fontWeight: 600 }}>Delete</ListItemText>
-            </MenuItem>
+                  <ListItemText
+                    primary={item.label}
+                    sx={{ m: 0 }}
+                    primaryTypographyProps={{
+                      fontSize: "0.76rem",
+                      fontWeight: isSelected ? 700 : 600,
+                      letterSpacing: "-0.01em",
+                      textAlign: "center",
+                      lineHeight: 1.2,
+                      color: isSelected
+                        ? mode === "dark"
+                          ? "#ffffff"
+                          : "#000000"
+                        : mode === "dark"
+                          ? "rgba(255, 255, 255, 0.6)"
+                          : "rgba(0, 0, 0, 0.6)",
+                    }}
+                  />
+                </MenuItem>
+              );
+            })}
           </Menu>
 
           {/* NOTE INFO DRAWER */}
@@ -2532,13 +3071,17 @@ export const ViewNotePage = () => {
   return (
     <ThemeProvider theme={theme}>
       <Box
+        component={motion.div}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.28, ease: "easeOut" }}
         sx={{
           minHeight: "100vh",
           bgcolor: theme.palette.background.default,
           color: theme.palette.text.primary,
           p: { xs: 3, md: 4, lg: 5 },
           pt: { xs: 6, md: 3 },
-          maxWidth: isDesktop ? 1680 : 700,
+          maxWidth: isDesktop ? '100%' : 700,
           mx: "auto",
         }}
       >
@@ -2550,7 +3093,15 @@ export const ViewNotePage = () => {
               onSelectNote={(n) => navigate(`/notes/${n.id}`)}
               onCreateNewNote={() => navigate("/notes/new/workspace")}
             />
-            <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+            <Box
+              component={motion.div}
+              key={noteId}
+              initial={{ opacity: 0, y: 14, scale: 0.995 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+              sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}
+            >
               <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", p: 1.5, px: 2, borderRadius: 5, background: mode === "dark" ? "rgba(255, 255, 255, 0.025)" : "rgba(0, 0, 0, 0.015)", backdropFilter: "blur(16px)", border: "none" }}>
                 <Button onClick={() => navigate(-1)} startIcon={<ArrowBackIcon />} size="small" sx={{ color: mode === "dark" ? "#fff" : "#000", textTransform: "none", fontWeight: 700 }}>
                   Back
@@ -2564,11 +3115,7 @@ export const ViewNotePage = () => {
                   {note.title || "Untitled Note"}
                 </Typography>
                 <Box sx={{ mt: 2, lineHeight: 1.7 }}>
-                  <ReactMarkdown components={{
-                    p: ({ children }) => <Typography variant="body1" sx={{ mb: 2, lineHeight: 1.6 }}>{children}</Typography>,
-                    h1: ({ children }) => <Typography variant="h4" sx={{ mt: 3, fontWeight: 700 }}>{children}</Typography>,
-                    code: ({ children }) => <Box component="code" sx={{ bgcolor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)", px: 0.8, borderRadius: 1.5, fontFamily: 'monospace' }}>{children}</Box>
-                  }}>{note.content || "*Empty Note Content*"}</ReactMarkdown>
+                  <BunkMarkdownRenderer content={note.content} mode={mode} />
                 </Box>
               </Box>
             </Box>
@@ -2578,11 +3125,7 @@ export const ViewNotePage = () => {
             <Button onClick={() => navigate(-1)} startIcon={<ArrowBackIcon />} sx={{ mb: 4, color: mode === "dark" ? "#fff" : "#000" }}>Back</Button>
             <Typography variant="h4" fontWeight={800} sx={{ mb: 2 }}>{note.title || "Untitled Note"}</Typography>
             <Box sx={{ mt: 2, lineHeight: 1.7 }}>
-              <ReactMarkdown components={{
-                p: ({ children }) => <Typography variant="body1" sx={{ mb: 2, lineHeight: 1.6 }}>{children}</Typography>,
-                h1: ({ children }) => <Typography variant="h4" sx={{ mt: 3, fontWeight: 700 }}>{children}</Typography>,
-                code: ({ children }) => <Box component="code" sx={{ bgcolor: "rgba(255,255,255,0.08)", px: 0.8, borderRadius: 1.5, fontFamily: 'monospace' }}>{children}</Box>
-              }}>{note.content || "*Empty Note Content*"}</ReactMarkdown>
+              <BunkMarkdownRenderer content={note.content} mode={mode} />
             </Box>
           </>
         )}
