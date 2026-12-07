@@ -1029,38 +1029,6 @@ const Home = () => {
                   />
                 </Box>
 
-                <Card
-                  sx={{
-                    display: "flex",
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    px: 1,
-                    py: 1.5,
-                    borderRadius: 4,
-                    backgroundImage: "none",
-                    backgroundColor: 'transparent',
-                    color: mode === "dark" ? "#f5f5f5" : "#111",
-                    boxShadow: 'none',
-                    border: 'none',
-                    minWidth: 260,
-                    maxWidth: 480,
-                    gap: 1,
-                  }}
-                >
-                  <OngoingTripsAlerts
-                    ongoingAlerts={liveAlerts.ongoing}
-                    tripGroupsMap={tripGroupsMap}
-                    mode={mode}
-                    navigate={navigate}
-                  />
-
-                  <UpcomingTripsAlerts
-                    upcomingAlerts={liveAlerts.upcoming}
-                    mode={mode}
-                    isSmallScreen={isSmallScreen}
-                  />
-                </Card>
               </Container>
             </Box>
 
