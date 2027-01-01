@@ -1,6 +1,6 @@
 // src/components/BottomNavBar.js
-import React, { useEffect, useState, useRef } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import React, { useEffect, useState, useMemo } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   HomeOutlined as Home,
   HomeOutlined,
@@ -8,180 +8,41 @@ import {
   StickyNote2Outlined as StickyNote2,
   ExploreOutlined,
   ExploreOutlined as Explore,
-  Search as SearchOutlined,
-  Search,
   ChatBubbleOutline,
-  ChatBubbleOutline as Chat,
   ChatBubbleOutline as ChatBubble,
-  ChevronLeft,
-  ChevronRight,
-  CategoryOutlined as Hamburger,
-  CategoryOutlined as Menu,
-  ArrowDropDown as ArrowDropDownIcon,
-  NotificationsNoneOutlined as NotificationsOutlined,
-  NotificationsNoneOutlined as Notifications,
 } from "../icons/LucideIcons";
-import { Box, Button, Badge, Zoom, keyframes, Typography, CircularProgress, Stack, Tooltip, useMediaQuery, IconButton, Avatar } from "@mui/material";
+import { Box, CircularProgress, useMediaQuery, useTheme } from "@mui/material";
 import { useThemeToggle } from "../contexts/ThemeToggleContext";
 import { getTheme } from "../theme";
-import { designTokens, glass } from "../theme/designSystem";
-import { db } from "../firebase";
-import {
-  doc,
-  collection,
-  query,
-  where,
-  onSnapshot,
-  orderBy,
-  limit,
-  getDoc,
-} from "firebase/firestore";
+import { glass } from "../theme/designSystem";
 import ProfilePic from "./Profile";
 import { useAuth } from "../hooks/useAuth";
-
-// 🔥 Keyframes for pulsing animation
-const pulse = keyframes`
-  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 82, 82, 0.7); }
-  70% { transform: scale(1.2); box-shadow: 0 0 8px 4px rgba(255, 82, 82, 0); }
-  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 82, 82, 0); }
-`;
+import { prefetchRoute } from "../utils/routePrefetcher";
 
 const BottomNavBar = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { mode, accent } = useThemeToggle();
   const theme = getTheme(mode, accent);
+  const muiTheme = useTheme();
   const { user: currentUser, loading: authLoading } = useAuth();
 
-  const isDesktop = useMediaQuery("(min-width:1024px)");
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [isPinned, setIsPinned] = useState(false);
+  const isDesktop = useMediaQuery(muiTheme.breakpoints.up("md"));
   const [visible, setVisible] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [pulseAnim, setPulseAnim] = useState(false);
-  const prevUnread = useRef(0);
-  const [userData, setUserData] = useState({ name: "", username: "" });
-  const [loadingUserData, setLoadingUserData] = useState(true);
 
-  const navItems = [
+  const navItems = useMemo(() => [
     { label: "Home", path: "/", icon: <HomeOutlined />, activeIcon: <Home stroke={mode === "dark" ? "#000000" : "#ffffff"} /> },
     { label: "Notes", path: "/notes", icon: <StickyNote2Outlined />, activeIcon: <StickyNote2 stroke={mode === "dark" ? "#000000" : "#ffffff"} /> },
     { label: "Trips", path: "/trips", icon: <ExploreOutlined />, activeIcon: <Explore stroke={mode === "dark" ? "#000000" : "#ffffff"} /> },
     { label: "Chats", path: "/chats", icon: <ChatBubbleOutline />, activeIcon: <ChatBubble stroke={mode === "dark" ? "#000000" : "#ffffff"} /> },
-  ];
-
-    const navItemsdesk = [
-    { label: "Home", path: "/", icon: <HomeOutlined />, activeIcon: <Home /> },
-    { label: "Notes", path: "/notes", icon: <StickyNote2Outlined />, activeIcon: <StickyNote2 /> },
-    { label: "Trips", path: "/trips", icon: <ExploreOutlined />, activeIcon: <Explore /> },
-    { label: "Chats", path: "/chats", icon: <ChatBubbleOutline />, activeIcon: <ChatBubble /> },
-    { label: "Notifications", path: "/notifications", icon: <NotificationsOutlined />, activeIcon: <Notifications /> },
-  ];
-
-  // Fetch user data
-  useEffect(() => {
-    const fetchUserData = async () => {
-      if (authLoading || !currentUser?.uid) {
-        setLoadingUserData(authLoading);
-        return;
-      }
-      setLoadingUserData(true);
-      try {
-        const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-        if (userDoc.exists()) {
-          setUserData(userDoc.data());
-        }
-      } catch (error) {
-        console.error("Error fetching user data:", error);
-      } finally {
-        setLoadingUserData(false);
-      }
-    };
-    fetchUserData();
-  }, [currentUser, authLoading]);
-
-  // 🔔 Unread count listener (chats + groups)
-  useEffect(() => {
-    if (!currentUser?.uid) return;
-    let unsubscribers = [];
-
-    const updateUnreadCount = (newCount) => {
-      setUnreadCount(newCount);
-      if (newCount > prevUnread.current) {
-        setPulseAnim(true);
-        setTimeout(() => setPulseAnim(false), 600);
-      }
-      prevUnread.current = newCount;
-    };
-
-    let totalUnread = 0;
-
-    // User Chats
-    const userChatRef = doc(db, "userChats", currentUser.uid);
-    const unsubUserChats = onSnapshot(userChatRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const chats = docSnap.data();
-        let count = 0;
-        Object.entries(chats).forEach(([_, chat]) => {
-          const unread =
-            chat.lastMessage &&
-            chat.lastMessage.sender !== currentUser.uid &&
-            !chat.lastMessage.readBy?.includes(currentUser.uid);
-          if (unread) count++;
-        });
-        totalUnread = count;
-        updateUnreadCount(totalUnread);
-      }
-    });
-    unsubscribers.push(unsubUserChats);
-
-    // Group Chats
-    const groupQ = query(
-      collection(db, "groupChats"),
-      where("members", "array-contains", currentUser.uid)
-    );
-    const unsubGroups = onSnapshot(groupQ, (snapshot) => {
-      let groupUnread = 0;
-      const listeners = [];
-
-      snapshot.forEach((groupDoc) => {
-        const groupId = groupDoc.id;
-        const msgQ = query(
-          collection(db, "groupChat", groupId, "messages"),
-          orderBy("timestamp", "desc"),
-          limit(1)
-        );
-
-        const unsubMsgs = onSnapshot(msgQ, (snap) => {
-          snap.forEach((msgDoc) => {
-            const data = msgDoc.data();
-            if (
-              data.senderId !== currentUser.uid &&
-              !data.isRead &&
-              !data.readBy?.includes(currentUser.uid)
-            ) {
-              groupUnread += 1;
-            }
-          });
-          updateUnreadCount(totalUnread + groupUnread);
-        });
-
-        listeners.push(unsubMsgs);
-      });
-
-      unsubscribers.push(...listeners);
-    });
-    unsubscribers.push(unsubGroups);
-
-    return () => unsubscribers.forEach((u) => u && u());
-  }, [currentUser]);
+  ], [mode]);
 
   // 📍 Active nav index
   useEffect(() => {
     const index = navItems.findIndex((i) => location.pathname === i.path);
     setActiveIndex(index === -1 ? 0 : index);
-  }, [location.pathname]);
+  }, [location.pathname, navItems]);
 
   // 👁️ Hide on scroll (search only)
   useEffect(() => {
@@ -215,23 +76,6 @@ const BottomNavBar = () => {
     return () => window.removeEventListener("scroll", onScroll);
   }, [location.pathname]);
 
-  const isChatActive = location.pathname.startsWith("/chats");
-
-  const handleTogglePin = (e) => {
-    e.stopPropagation(); // Prevent trigger conflicts
-    const newPinnedState = !isPinned;
-    setIsPinned(newPinnedState);
-    setIsExpanded(newPinnedState); // If pinning, stay expanded; if unpinning, stay collapsed until hover
-  };
-
-  const handleMouseEnter = () => {
-    if (!isPinned) setIsExpanded(true);
-  };
-
-  const handleMouseLeave = () => {
-    if (!isPinned) setIsExpanded(false);
-  };
-
   const isAuthRoute =
     location.pathname.startsWith("/auth") ||
     location.pathname.startsWith("/login") ||
@@ -239,229 +83,7 @@ const BottomNavBar = () => {
     location.pathname.startsWith("/forgot-password") ||
     location.pathname.startsWith("/reset-password");
 
-  if (isAuthRoute) return null;
-
-  if (isDesktop) {
-return (
-  <Box
-    onMouseEnter={handleMouseEnter}
-    onMouseLeave={handleMouseLeave}
-    sx={{
-      width: isExpanded ? 225 : 50,
-      height: "95vh",
-      position: "fixed",
-      left: 0,
-      top: 0,
-      display: "flex",
-      flexDirection: "column",
-      transition: "all 0.45s cubic-bezier(0.4, 0, 0.2, 1)",
-      borderRadius: 3,
-      background:
-        mode === "dark"
-          ? "linear-gradient(180deg, #0c0c0c50, #09090956)"
-          : "linear-gradient(180deg, #fafafa49, #f1f1f147)",
-      backdropFilter: "blur(20px) saturate(1.2)",
-      borderRight: `1px solid ${
-        mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)"
-      }`,
-            boxShadow:
-            mode === "dark"
-              ? `
-                inset 0 2px 6px rgba(255, 255, 255, 0.11),
-                inset 0 -4px 10px rgba(255, 255, 255, 0.07),
-                0 8px 30px rgba(0,0,0,0.4)
-              `
-              : `
-                inset 0 2px 6px rgba(255,255,255,0.8),
-                inset 0 -4px 10px rgba(0,0,0,0.1),
-                0 8px 25px rgba(0,0,0,0.1)
-              `,
-      zIndex: 1400,
-      px: 2,
-      py: 3,
-    }}
-  >
-
-    {/* ───── Logo Area ───── */}
-    <Box sx={{ display: "flex", alignItems: "center", mb: 6, px: 2, gap: 2 }}>
-    <IconButton
-      onClick={handleTogglePin}
-      sx={{
-        width: "10%",
-        height: "10%",
-        borderRadius: 3,
-        border: `1px solid ${
-          mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)"
-        }`,
-        backdropFilter: "blur(8px)",
-        "&:hover": {
-          bgcolor: mode === "dark" ? "#ffffff10" : "#00000008",
-        },
-      }}
-    >
-      {/* {isExpanded ? <ChevronLeft /> : <ChevronRight />} */}
-      <Menu />
-    </IconButton>
-
-      {isExpanded && (
-        <Typography
-          variant="h6"
-          sx={{
-            fontWeight: 500,
-            letterSpacing: "0.04em",
-            color: theme.palette.text.primary,
-            animation: "fadeSlide 0.4s ease",
-            "@keyframes fadeSlide": {
-              from: { opacity: 0, transform: "translateX(-8px)" },
-              to: { opacity: 1, transform: "translateX(0)" },
-            },
-          }}
-        >
-          BunkMate
-        </Typography>
-      )}
-    </Box>
-
-    {/* ───── Navigation ───── */}
-    <Stack spacing={1} sx={{ flexGrow: 1 }}>
-      {navItemsdesk.map((item, index) => {
-        const isActive = activeIndex === index;
-
-        return (
-          <Tooltip
-            key={item.label}
-            title={!isExpanded ? item.label : ""}
-            placement="right"
-          >
-            <Box
-              onClick={() => navigate(item.path)}
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                p: 1.5,
-                borderRadius: 4,
-                cursor: "pointer",
-                position: "relative",
-                overflow: "hidden",
-                transition: "all 0.25s ease",
-                bgcolor: isActive
-                  ? mode === "dark"
-                    ? "rgba(255,255,255,0.08)"
-                    : "rgba(0,0,0,0.06)"
-                  : "transparent",
-                color: isActive
-                  ? mode === "dark"
-                    ? "#fff"
-                    : "#000"
-                  : "text.secondary",
-                "&:hover": {
-                  bgcolor:
-                    mode === "dark"
-                      ? "rgba(255,255,255,0.05)"
-                      : "rgba(0,0,0,0.08)",
-                },
-              }}
-            >
-              <Box
-                sx={{
-                  display: "flex",
-                  mr: isExpanded ? 2 : 0,
-                  transform: isActive ? "scale(1.15)" : "scale(1)",
-                  transition: "transform 0.2s",
-                }}
-              >
-                {isActive ? item.activeIcon : item.icon}
-              </Box>
-
-              {isExpanded && (
-                <Typography
-                  variant="body2"
-                  sx={{ fontWeight: isActive ? 700 : 500 }}
-                >
-                  {item.label}
-                </Typography>
-              )}
-            </Box>
-          </Tooltip>
-        );
-      })}
-    </Stack>
-
-    {/* ───── Profile Section ───── */}
-    <Box sx={{ mt: "auto" }}>
-      <Box
-        onClick={() => navigate("?settings=main")}
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          px: 1,
-          py: 1.5,
-          borderRadius: 4,
-          cursor: "pointer",
-          transition: "all 0.25s",
-          "&:hover": {
-            bgcolor:
-              mode === "dark"
-                ? "rgba(255,255,255,0.06)"
-                : "rgba(0,0,0,0.06)",
-          },
-        }}
-      >
-        {loadingUserData ? (
-          <CircularProgress size={20} />
-        ) : (
-          <>
-            <Avatar
-              src={userData?.photoURL || ""}
-              sx={{
-                width: 32,
-                height: 32,
-                mr: isExpanded ? 1.5 : 0,
-                border: "2px solid rgba(255,255,255,0.2)",
-                ml: 0
-              }}
-            />
-
-            {isExpanded && (
-              <Box
-                sx={{
-                  ml: "auto",
-                  px: 0,
-                  py: 1,
-                  borderRadius: 2,
-                  background: "transparent",
-                  boxShadow: "none",
-                  animation: "fadeUp 0.35s ease",
-                  "@keyframes fadeUp": {
-                    from: { opacity: 0, transform: "translateY(6px)" },
-                    to: { opacity: 1, transform: "translateY(0)" },
-                  },
-                }}
-              >
-                <Typography
-                  variant="body2"
-                  fontWeight={700}
-                  lineHeight={1.2}
-                  sx={{ color: "text.primary" }}
-                >
-                  {userData?.name || "Username"}
-                </Typography>
-                <Typography
-                  variant="caption"
-                  sx={{ color: "text.secondary" }}
-                >
-                  @{userData?.username || "email"}
-                </Typography>
-              </Box>
-            )}
-          </>
-        )}
-      </Box>
-    </Box>
-  </Box>
-);
-
-  }
+  if (isAuthRoute || isDesktop) return null;
 
 return (
   <Box
@@ -549,6 +171,8 @@ return (
 <Box
   key={item.label}
   onClick={() => navigate(item.path)}
+  onMouseEnter={() => prefetchRoute(item.label.toLowerCase())}
+  onTouchStart={() => prefetchRoute(item.label.toLowerCase())}
   sx={{
     display: "flex",
     flexDirection: "column",
@@ -640,12 +264,10 @@ return (
               },
             }}
           >
-            {loadingUserData ? (
+            {authLoading ? (
               <CircularProgress size={20} />
             ) : (
-              <>
-                <ProfilePic currentUser={currentUser} />
-              </>
+              <ProfilePic currentUser={currentUser} />
             )}
           </Box>
     </Box>

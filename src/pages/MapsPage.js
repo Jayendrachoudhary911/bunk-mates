@@ -76,12 +76,20 @@ const UsersMap = () => {
       zoomControl: false,
     });
 
-    const styleUrl =
-      mode === "dark"
-        ? `https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}.png`
-        : `https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}.png`;
+    const mapApiKey = process.env.REACT_APP_MAP_API_KEY || "72a80d89-2fa4-422b-ad14-e0064315ff45";
+    const styleUrl = mapApiKey
+      ? (mode === "dark"
+          ? `https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}${L.Browser.retina ? "@2x" : ""}.png?api_key=${mapApiKey}`
+          : `https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}${L.Browser.retina ? "@2x" : ""}.png?api_key=${mapApiKey}`)
+      : (mode === "dark"
+          ? "https://{s}.basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png"
+          : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png");
 
-    L.tileLayer(styleUrl, { maxZoom: 20 }).addTo(map);
+    L.tileLayer(styleUrl, {
+      maxZoom: 20,
+      attribution:
+        '&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map);
 
     markersLayerRef.current = L.layerGroup().addTo(map);
     routeLayerRef.current = L.layerGroup().addTo(map);

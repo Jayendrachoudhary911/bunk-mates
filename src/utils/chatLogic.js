@@ -1,7 +1,5 @@
-import { db, messaging } from '../firebase'; // Import Firestore and Firebase Messaging
-import { collection, addDoc, serverTimestamp, doc, updateDoc, arrayUnion } from 'firebase/firestore';
-import { getToken } from 'firebase/messaging';
-import { auth } from '../firebase';
+import { db, auth, messaging } from '../firebase'; // Import Firestore, Auth, Messaging
+import { collection, addDoc, serverTimestamp, doc, getDoc } from 'firebase/firestore';
 
 // Function to create a new chatroom
 export const createChatRoom = async (participantId) => {
@@ -45,9 +43,11 @@ export const sendChatNotification = async (participantId, chatroomId) => {
         },
       };
 
-      // Send notification using Firebase Cloud Messaging
-      await messaging.send(message);
-      console.log('Notification sent successfully');
+      // Send notification when Cloud Messaging transport supports direct send
+      if (messaging && typeof messaging.send === 'function') {
+        await messaging.send(message);
+        console.log('Notification sent successfully');
+      }
     } else {
       console.error('No FCM token found for the participant');
     }

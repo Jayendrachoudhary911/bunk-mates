@@ -320,7 +320,7 @@ export function getTheme(mode = "dark", accent = "default") {
             color: isDark ? "#000000" : "#ffffff",
             backgroundColor: isDark ? "#ffffff" : "#000000",
             "&:hover": {
-              backgroundColor: isDark ? "#f0f0f0" : "#1a1a1a",
+              backgroundColor: isDark ? "#f0f0f01c" : "#1a1a1a16",
               transform: "translateY(-1px)",
             },
           },
@@ -378,6 +378,24 @@ export function getTheme(mode = "dark", accent = "default") {
             WebkitBackdropFilter: "blur(30px) saturate(160%)",
             backgroundImage: "none",
             color: basePalette.text.primary,
+            "@media (min-width: 900px)": {
+              "&.MuiDrawer-paperAnchorBottom": {
+                top: "0 !important",
+                bottom: "0 !important",
+                left: "0 !important",
+                right: "0 !important",
+                margin: "auto !important",
+                height: "fit-content !important",
+                maxHeight: "85vh !important",
+                maxWidth: "620px !important",
+                width: "90% !important",
+                borderRadius: "28px !important",
+                border: `1px solid ${basePalette.divider}`,
+                boxShadow: isDark
+                  ? "0 25px 60px rgba(0, 0, 0, 0.8), inset 0 1px 2px rgba(255, 255, 255, 0.15)"
+                  : "0 25px 60px rgba(0, 0, 0, 0.2), inset 0 1px 2px rgba(255, 255, 255, 0.9)",
+              },
+            },
           },
         },
       },
@@ -408,5 +426,7 @@ export function getTheme(mode = "dark", accent = "default") {
     },
   });
 }
+
+export { MONOCHROME_DESIGN_SYSTEM, monochromeButtonSx } from "./theme/designSystem";
 
 export default getTheme;

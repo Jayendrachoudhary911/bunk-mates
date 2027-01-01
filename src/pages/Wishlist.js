@@ -12,58 +12,17 @@ import {
   GlobalStyles,
 } from "@mui/material";
 import { RocketLaunch, Person, Email } from "../icons";
-import { createTheme, ThemeProvider } from "@mui/material/styles";
+import { ThemeProvider } from "@mui/material/styles";
 import { Mountain, Plane, Camera, Tent, Compass, MapPin, Stars } from "lucide-react";
 import { db } from "../firebase";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { useThemeToggle } from "../contexts/ThemeToggleContext";
 import { getTheme } from "../theme";
-import { designTokens, glass, ctaButtonSx, cardHover, glassInputSx } from "../theme/designSystem";
+import { ctaButtonSx, glassInputSx } from "../theme/designSystem";
 
 // Inject Nunito font from Google Fonts
 const nunitoFontUrl =
   "https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap";
-
-// Material 3 expressive dark theme with Nunito
-const theme = createTheme({
-  palette: {
-    mode: "dark",
-    primary: { main: "#D0BCFF" },
-    secondary: { main: "#CCC2DC" },
-    background: { default: "#18122B", paper: "#1E1B2E" },
-    surface: { main: "#1E1B2E" },
-    error: { main: "#F2B8B5" },
-    info: { main: "#80BFFF" },
-    success: { main: "#00A36C" },
-    warning: { main: "#FFD600" },
-    divider: "#2A2740",
-  },
-  shape: { borderRadius: 18 },
-  typography: {
-    fontFamily: "Nunito, Roboto, 'Google Sans', Arial, sans-serif",
-    h4: { fontWeight: 700 },
-    h6: { fontWeight: 600 },
-    button: { fontWeight: 600, letterSpacing: 0.5 },
-  },
-  components: {
-    MuiPaper: {
-      styleOverrides: {
-        root: {
-          borderRadius: 18,
-        },
-      },
-    },
-    MuiButton: {
-      styleOverrides: {
-        root: {
-          borderRadius: 12,
-          textTransform: "none",
-          boxShadow: "none",
-        },
-      },
-    },
-  },
-});
 
 const transition = (props) => <Slide direction="up" {...props} />;
 

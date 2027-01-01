@@ -170,3 +170,20 @@ input:-webkit-autofill:active {
   box-shadow: 0 0 40px 10px rgba(191, 219, 254, 0.35), 0 0 80px 25px rgba(233, 213, 255, 0.2);
   animation: floatGentle 4s ease-in-out infinite;
 }
+
+/* Center all bottom SwipeableDrawers on desktop mode */
+@media (min-width: 900px) {
+  .MuiDrawer-root .MuiDrawer-paperAnchorBottom {
+    top: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    margin: auto !important;
+    height: fit-content !important;
+    max-height: 85vh !important;
+    max-width: 620px !important;
+    width: 90% !important;
+    border-radius: 28px !important;
+    overflow-y: auto !important;
+  }
+}

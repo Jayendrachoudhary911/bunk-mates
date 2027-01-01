@@ -94,6 +94,7 @@ export default function AuthPage() {
       haptic(25);
       setLoading(true);
       setError("");
+      sessionStorage.setItem("bunkmates_auth_welcome", "true");
       const result = await signInWithPopup(auth, googleProvider);
       const user = result.user;
 
@@ -126,6 +127,7 @@ export default function AuthPage() {
       });
       navigate("/auth/continue");
     } catch (err) {
+      sessionStorage.removeItem("bunkmates_auth_welcome");
       console.error("Google sign in error:", err);
       setError(err.message || "Google sign-in failed. Please try again.");
     } finally {
@@ -138,6 +140,7 @@ export default function AuthPage() {
       haptic(25);
       setLoading(true);
       setError("");
+      sessionStorage.setItem("bunkmates_auth_welcome", "true");
       await signInWithEmailAndPassword(auth, email, password);
       setSnackbar({
         open: true,
@@ -146,6 +149,7 @@ export default function AuthPage() {
       });
       navigate("/auth/continue");
     } catch (err) {
+      sessionStorage.removeItem("bunkmates_auth_welcome");
       console.error("Email login error:", err);
       if (
         err.code === "auth/invalid-credential" ||
@@ -166,6 +170,10 @@ export default function AuthPage() {
       haptic(25);
       setLoading(true);
       setError("");
+      sessionStorage.setItem("bunkmates_auth_welcome", "true");
+      if (formData?.name) {
+        sessionStorage.setItem("bunkmates_user_name", formData.name);
+      }
 
       const userCred = await createUserWithEmailAndPassword(
         auth,
@@ -197,6 +205,8 @@ export default function AuthPage() {
       });
       navigate("/auth/continue");
     } catch (err) {
+      sessionStorage.removeItem("bunkmates_auth_welcome");
+      sessionStorage.removeItem("bunkmates_user_name");
       console.error("Signup error:", err);
       if (err.code === "auth/email-already-in-use") {
         setError("Email is already in use. Please login instead.");
@@ -409,6 +419,7 @@ export default function AuthPage() {
                 </motion.div>
               )}
             </AnimatePresence>
+            
 
             {/* Bottom Slogan Footer */}
             <Box>
@@ -545,7 +556,7 @@ export default function AuthPage() {
               flex: isWelcome
                 ? 1.15
                 : isContinue
-                  ? 0.7
+                  ? 0.42
                   : isSignup
                     ? 0.18
                     : isForgotPassword
@@ -554,7 +565,7 @@ export default function AuthPage() {
               minHeight: isWelcome
                 ? 340
                 : isContinue
-                  ? 350
+                  ? 190
                   : isSignup
                     ? 95
                     : isForgotPassword
@@ -562,8 +573,8 @@ export default function AuthPage() {
                       : 170,
               borderBottomLeftRadius: isFormPage ? 0 : 36,
               borderBottomRightRadius: isFormPage ? 0 : 36,
-              paddingTop: isSignup || isForgotPassword ? 24 : isWelcome ? 52 : 36,
-              paddingBottom: isSignup || isForgotPassword ? 14 : isWelcome ? 36 : 24,
+              paddingTop: isSignup || isForgotPassword ? 24 : isContinue ? 32 : isWelcome ? 52 : 36,
+              paddingBottom: isSignup || isForgotPassword ? 14 : isContinue ? 20 : isWelcome ? 36 : 24,
             }}
             transition={{
               backgroundColor: { duration: 0.8, ease: "easeInOut" },

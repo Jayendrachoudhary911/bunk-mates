@@ -31,8 +31,6 @@ import {
   drawerBackdropSx,
   DrawerHandle,
   toggleGroupSx,
-  ctaButtonSx,
-  flexBetweenSx,
 } from "../theme/designSystem";
 
 export default function BackgroundToggle() {

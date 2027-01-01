@@ -1,3 +1,4 @@
+/* eslint-disable */
 import React, { useEffect, useState, useCallback } from 'react';
 import { auth, db } from '../../firebase';
 import { onAuthStateChanged } from "firebase/auth";

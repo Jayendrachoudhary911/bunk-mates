@@ -63,7 +63,7 @@ If user asks to create → generate new trip
     ];
 
     const stream = await client.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
+      model: "openai/gpt-oss-120b",
       messages,
       stream: true,
     });
@@ -93,10 +93,12 @@ If user asks to create → generate new trip
   }
 };
 
+export const groqClient = client;
+
 export const extractPreferences = async ({ message }) => {
   try {
     const res = await client.chat.completions.create({
-      model: "llama-3.1-8b-instant",
+      model: "openai/gpt-oss-120b",
       messages: [
         {
           role: "system",

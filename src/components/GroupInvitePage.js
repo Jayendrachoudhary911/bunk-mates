@@ -19,13 +19,13 @@ import {
   Avatar,
   Snackbar,
   AvatarGroup,
-  IconButton,
   Card,
   CardContent,
   LinearProgress,
   Collapse,
 } from '@mui/material';
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import { isValidImageUrl } from '../utils/uiHelpers';
+
 import {
   LocationOn, AccessTime,
 } from "@mui/icons-material";
@@ -38,7 +38,9 @@ function GroupInvitePage() {
   const [group, setGroup] = useState(null);
   const [tripInfo, setTripInfo] = useState(null);
   const [memberInfo, setMemberInfo] = useState({});
+  // eslint-disable-next-line no-unused-vars
   const [createdByUser, setCreatedByUser] = useState(null);
+
   const [notification, setNotification] = useState(null);
   const [checklist, setChecklist] = useState([]);
   const [user, setUser] = useState(auth.currentUser);
@@ -161,21 +163,12 @@ const handleJoin = async () => {
     setNotification("Failed to join group. Try again.");
   }
 };
-  const formatDate = (ts) => {
-    if (!ts) return "—";
-    const d = ts.seconds ? new Date(ts.seconds * 1000) : new Date(ts);
-    if (isNaN(d.getTime())) return "—";
-    return d.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  };
+
 
   return (
     <Box
       sx={{
-        backgroundImage: `url(${group?.iconURL || ''})`,
+        backgroundImage: isValidImageUrl(group?.iconURL) ? `url(${group.iconURL})` : 'none',
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         display: 'flex',
@@ -225,7 +218,7 @@ const handleJoin = async () => {
             {tripInfo && (
               <Card
                 sx={{
-                  background: alreadyMember ? `url(${group?.iconURL})` : "",
+                  background: (alreadyMember && isValidImageUrl(group?.iconURL)) ? `url(${group.iconURL})` : "#f1f1f111",
                   backgroundSize: "cover",
                   backgroundColor: "#f1f1f111",
                   backgroundPosition: "center",
@@ -247,7 +240,7 @@ const handleJoin = async () => {
                     </Typography>
                     {tripInfo.date && (
                       <Typography variant="body2" sx={{ color: "#e7e7e7ff", display: "flex", alignItems: "center" }}>
-                       <AccessTime sx={{ fontSize: 16, mr: 1 }} /> {tripInfo.startDate} → {tripInfo.date}
+                       <AccessTime sx={{ fontSize: 16, mr: 1 }} /> {typeof tripInfo.startDate === "object" && tripInfo.startDate !== null ? (tripInfo.startDate instanceof Date ? tripInfo.startDate.toLocaleDateString() : (tripInfo.startDate.toDate ? tripInfo.startDate.toDate().toLocaleDateString() : "")) : String(tripInfo.startDate || "")} → {typeof tripInfo.date === "object" && tripInfo.date !== null ? (tripInfo.date instanceof Date ? tripInfo.date.toLocaleDateString() : (tripInfo.date.toDate ? tripInfo.date.toDate().toLocaleDateString() : "")) : String(tripInfo.date || "")}
                       </Typography>
                     )}
                   </Box>

@@ -5,8 +5,6 @@ import {
   Button,
   Container,
   Card,
-  CardContent,
-  DialogContent,
   TextField,
   AvatarGroup,
   Avatar,
@@ -16,8 +14,6 @@ import {
   Chip,
   Tabs,
   Tab,
-  Drawer,
-  Slider,
   Slide,
   Tooltip,
   LinearProgress,
@@ -30,6 +26,11 @@ import {
   Zoom,
   List,
   SwipeableDrawer,
+  useMediaQuery,
+  Popover,
+  Menu,
+  MenuItem,
+  ListItemIcon,
 } from "@mui/material";
 import {
   LocationOn,
@@ -37,21 +38,33 @@ import {
   Search,
   FilterList,
   PushPin as PushPinIcon,
-  MoreVert as MoreVertIcon,
   Share as ShareIcon,
   CalendarToday as CalendarTodayIcon,
   DeleteOutline as DeleteOutlineIcon,
   Add as AddIcon,
   CloseOutlined as CloseOutlinedIcon,
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon,
 } from "../icons";
+import {
+  CalendarMonth,
+  ChatBubbleOutline,
+  MoreHoriz,
+  Add,
+  OpenInNew,
+  Share,
+  CalendarToday,
+  PushPin,
+  DeleteOutline,
+  StickyNote2Outlined as StickyNote2OutlinedIcon,
+} from "@mui/icons-material";
 import { db, auth } from "../firebase";
+import UniversalShareToChatDialog from "../components/chats_components/UniversalShareToChatDialog";
 import {
   collection,
   getDocs,
-  addDoc,
   query,
   where,
-  setDoc,
   doc,
   updateDoc,
   onSnapshot,
@@ -61,23 +74,14 @@ import {
 import { useNavigate } from "react-router-dom";
 import { useThemeToggle } from "../contexts/ThemeToggleContext";
 import { getTheme } from "../theme";
-import Cropper from "react-easy-crop";
 import Notifications from "../elements/Notifications";
-import { motion, AnimatePresence, useAnimation } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useBackButtonClose } from "../hooks/useBackButtonClose";
 import { SquarePen } from "lucide-react"; 
-import CreateTripDrawer from "../components/trips_components/CreateDrawer";
 import {
   designTokens as tokens,
-  glass,
-  cardHover,
-  drawerPaperSx,
-  drawerBackdropSx,
-  drawerHandleSx,
-  searchFieldSx,
-  floatingButtonSx,
-  DrawerHandle,
 } from "../theme/designSystem";
+import { isValidImageUrl } from "../utils/uiHelpers";
 
 const getTripColor = (id) => {
   const colors = [tokens.accents.blue, tokens.accents.green, tokens.accents.amber];
@@ -127,60 +131,17 @@ const isSameDay = (d1, d2) =>
   d1.getMonth() === d2.getMonth() && 
   d1.getDate() === d2.getDate();
 
-async function getCroppedImg(imageSrc, croppedAreaPixels) {
-  const image = await createImage(imageSrc);
-  const canvas = document.createElement("canvas");
-  canvas.width = croppedAreaPixels.width;
-  canvas.height = croppedAreaPixels.height;
-  const ctx = canvas.getContext("2d");
-  ctx.drawImage(
-    image,
-    croppedAreaPixels.x, croppedAreaPixels.y, croppedAreaPixels.width, croppedAreaPixels.height,
-    0, 0, croppedAreaPixels.width, croppedAreaPixels.height
-  );
-  return canvas.toDataURL("image/png");
-}
-
-function createImage(url) {
-  return new Promise((resolve, reject) => {
-    const image = new window.Image();
-    image.crossOrigin = "anonymous";
-    image.onload = () => resolve(image);
-    image.onerror = error => reject(error);
-    image.src = url;
-  });
-}
-
-const AmbientLiquidGrain = React.memo(() => (
-  <Box
-    sx={{
-      position: "fixed",
-      inset: 0,
-      zIndex: 9999,
-      pointerEvents: "none",
-      opacity: 0.02,
-      backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='liquidGrain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23liquidGrain)'/%3E%3C/svg%3E")`
-    }}
-  />
-));
-AmbientLiquidGrain.displayName = "AmbientLiquidGrain";
-
-const LOCAL_STORAGE_KEY = "bunkmate.newTripForm";
-const UNSPLASH_ACCESS_KEY = "MGCA3bsEUNBsSG6XbcqnJXckFB4dDyN5ZPKVBrD0FeQ";
 
 export default function Trips() {
   const [trips, setTrips] = useState([]);
   const [currentTab, setCurrentTab] = useState(0); 
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [step, setStep] = useState(0); 
-  const [isFabExtended, setIsFabExtended] = useState(true);
-  const [newTrip, setNewTrip] = useState({
+  const [, setNewTrip] = useState({
     name: "", from: "", to: "", location: "", startDate: "", endDate: "", iconDataUri: "", travelType: "Adventure", budgetGoal: ""
   });
   const [selectedMembers, setSelectedMembers] = useState([]);
-  const [friendCards, setFriendCards] = useState([]);
-  const [latestTripId, setLatestTripId] = useState(null);
-  const [createdTripDetails, setCreatedTripDetails] = useState(null);
+  const [latestTripId] = useState(null);
 
   const [pinnedTripIds, setPinnedTripIds] = useState([]);
 
@@ -190,22 +151,22 @@ export default function Trips() {
   const [filterStartDate, setFilterStartDate] = useState("");
   const [filterEndDate, setFilterEndDate] = useState("");
 
-  const [cropDrawerOpen, setCropDrawerOpen] = useState(false);
-  const [uploadedImageSrc, setUploadedImageSrc] = useState(null);
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
-
   const [selectedTrip, setSelectedTrip] = useState(null);
   const [actionMode, setActionMode] = useState(false);
   const [shareDrawerOpen, setShareDrawerOpen] = useState(false);
+  const [chatShareDialogOpen, setChatShareDialogOpen] = useState(false);
   const [searchFriendQuery, setSearchFriendQuery] = useState("");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [loadingFriends, setLoadingFriends] = useState(false);
 
+  // Desktop Dropdown Anchors
+  const [filterAnchorEl, setFilterAnchorEl] = useState(null);
+  const [desktopMenuAnchorEl, setDesktopMenuAnchorEl] = useState(null);
+
   const { mode, accent } = useThemeToggle();
   const theme = getTheme(mode, accent);
   const isDarkMode = mode === 'dark';
+  const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
   const navigate = useNavigate();
   const user = auth.currentUser;
 
@@ -213,7 +174,6 @@ export default function Trips() {
   const [scrolled, setScrolled] = useState(false);
 
   useBackButtonClose(createDialogOpen, () => handleCloseDrawer());
-  useBackButtonClose(cropDrawerOpen, () => setCropDrawerOpen(false));
   useBackButtonClose(filterOpen, () => setFilterOpen(false));
   useBackButtonClose(actionMode, () => setActionMode(false));
   useBackButtonClose(shareDrawerOpen, () => setShareDrawerOpen(false));
@@ -224,7 +184,6 @@ export default function Trips() {
     setStep(0);
     setNewTrip({ name: "", from: "", to: "", location: "", startDate: "", endDate: "", iconDataUri: "", travelType: "Adventure", budgetGoal: "" });
     setSelectedMembers([]);
-    setCreatedTripDetails(null);
   };
 
   useEffect(() => {
@@ -264,13 +223,26 @@ export default function Trips() {
 
   useEffect(() => {
     if (!user) return;
+    const userProfileCache = new Map();
+    const groupIconCache = new Map();
+
     const q = query(collection(db, "trips"), where("members", "array-contains", user.uid));
     const unsubscribe = onSnapshot(q, async snapshot => {
+      let cachedUserBudgetDoc = null;
+      try {
+        const userBudgetRef = doc(db, "budgets", user.uid);
+        const budgetSnap = await getDoc(userBudgetRef);
+        if (budgetSnap.exists()) {
+          cachedUserBudgetDoc = budgetSnap.data();
+        }
+      } catch (e) {
+        console.warn("User budget fetch fallback:", e);
+      }
+
       const allTrips = await Promise.all(
         snapshot.docs.map(async docSnap => {
           const trip = { id: docSnap.id, ...docSnap.data() };
           
-          // Match trip-level budget first, then user-level budget
           let tripBudget = null;
           try {
             const tripBudgetRef = doc(db, "budgets", trip.id);
@@ -287,20 +259,15 @@ export default function Trips() {
                 expenses,
                 contributors: bData.contributors || [],
               };
-            } else {
-              const userBudgetRef = doc(db, "budgets", user.uid);
-              const budgetSnap = await getDoc(userBudgetRef);
-              if (budgetSnap.exists()) {
-                const budgetDoc = budgetSnap.data();
-                const matchingItem = Array.isArray(budgetDoc.items)
-                  ? budgetDoc.items.find((item) => item.tripId === trip.id)
-                  : null;
-                if (matchingItem) {
-                  const expenses = Array.isArray(matchingItem.expenses) ? matchingItem.expenses : [];
-                  const used = expenses.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
-                  const totalAmount = parseFloat(matchingItem.amount) || parseFloat(matchingItem.total) || parseFloat(trip.budget) || 0;
-                  tripBudget = { ...matchingItem, amount: totalAmount, total: totalAmount, used, expenses };
-                }
+            } else if (cachedUserBudgetDoc) {
+              const matchingItem = Array.isArray(cachedUserBudgetDoc.items)
+                ? cachedUserBudgetDoc.items.find((item) => item.tripId === trip.id)
+                : null;
+              if (matchingItem) {
+                const expenses = Array.isArray(matchingItem.expenses) ? matchingItem.expenses : [];
+                const used = expenses.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
+                const totalAmount = parseFloat(matchingItem.amount) || parseFloat(matchingItem.total) || parseFloat(trip.budget) || 0;
+                tripBudget = { ...matchingItem, amount: totalAmount, total: totalAmount, used, expenses };
               }
             }
           } catch (e) {
@@ -312,31 +279,45 @@ export default function Trips() {
           }
           trip.budget = tripBudget;
 
-          // Fetch member profiles
-          const memberSnapshots = await Promise.all((trip.members || []).map(uid => getDoc(doc(db, "users", uid))));
-          trip.memberProfiles = memberSnapshots.filter(s => s.exists()).map(s => {
-            const data = s.data();
-            return { uid: s.id, photoURL: data.photoURL || "", name: data.name || "", username: data.username || "" };
-          });
+          const memberProfiles = await Promise.all(
+            (trip.members || []).map(async uid => {
+              if (userProfileCache.has(uid)) return userProfileCache.get(uid);
+              try {
+                const uSnap = await getDoc(doc(db, "users", uid));
+                if (uSnap.exists()) {
+                  const data = uSnap.data();
+                  const p = { uid: uSnap.id, photoURL: data.photoURL || "", name: data.name || "", username: data.username || "" };
+                  userProfileCache.set(uid, p);
+                  return p;
+                }
+              } catch (e) {
+                console.warn("Member fetch fallback:", e);
+              }
+              return null;
+            })
+          );
+          trip.memberProfiles = memberProfiles.filter(Boolean);
 
-          // Match groupChats doc by ID or tripId query
-          let matchedIconURL = null;
-          try {
-            const groupChatSnap = await getDoc(doc(db, "groupChats", trip.id));
-            if (groupChatSnap.exists()) {
-              const gData = groupChatSnap.data();
-              matchedIconURL = gData.iconURL || gData.photoURL || gData.icon || null;
-            }
-            if (!matchedIconURL) {
-              const gq = query(collection(db, "groupChats"), where("tripId", "==", trip.id));
-              const gqSnap = await getDocs(gq);
-              if (!gqSnap.empty) {
-                const gData = gqSnap.docs[0].data();
+          let matchedIconURL = groupIconCache.get(trip.id);
+          if (matchedIconURL === undefined) {
+            try {
+              const groupChatSnap = await getDoc(doc(db, "groupChats", trip.id));
+              if (groupChatSnap.exists()) {
+                const gData = groupChatSnap.data();
                 matchedIconURL = gData.iconURL || gData.photoURL || gData.icon || null;
               }
+              if (!matchedIconURL) {
+                const gq = query(collection(db, "groupChats"), where("tripId", "==", trip.id));
+                const gqSnap = await getDocs(gq);
+                if (!gqSnap.empty) {
+                  const gData = gqSnap.docs[0].data();
+                  matchedIconURL = gData.iconURL || gData.photoURL || gData.icon || null;
+                }
+              }
+            } catch (e) {
+              console.warn("Group chat icon fetch fallback:", e);
             }
-          } catch (e) {
-            console.warn("Group chat icon fetch fallback:", e);
+            groupIconCache.set(trip.id, matchedIconURL || null);
           }
           trip.iconURL = matchedIconURL || trip.iconURL || trip.coverImage || null;
 
@@ -364,76 +345,6 @@ export default function Trips() {
       }
     }
   }, [createDialogOpen, step, user, selectedMembers]);
-
-  const handleNext = () => {
-    setStep(prev => prev + 1);
-  };
-  const handleBack = () => setStep(prev => prev - 1);
-
-  const onCropComplete = useCallback((_, croppedAreaPixels) => {
-    setCroppedAreaPixels(croppedAreaPixels);
-  }, []);
-
-  const handleContinueCrop = async () => {
-    if (!uploadedImageSrc || !croppedAreaPixels) return;
-    try {
-      const dataUri = await getCroppedImg(uploadedImageSrc, croppedAreaPixels);
-      setNewTrip(prev => ({ ...prev, iconDataUri: dataUri }));
-      setCropDrawerOpen(false);
-    } catch (err) { console.error(err); }
-  };
-
-  useEffect(() => {
-    if (!user) return;
-    (async () => {
-      const userRef = doc(db, "users", user.uid);
-      const snap = await getDoc(userRef);
-      if (snap.exists()) {
-        const friends = snap.data().friends || [];
-        const friendsData = await Promise.all(friends.map(uid => getDoc(doc(db, "users", uid))));
-        setFriendCards(friendsData.filter(f => f.exists()).map(f => ({ uid: f.id, ...f.data(), contribution: "" })));
-      }
-    })();
-  }, [user, step]);
-
-  // Updated handleCreateTrip to return trip details and keep drawer open if requested
-  const handleCreateTrip = async (options = {}) => {
-    const { name, from, to, location, startDate, endDate, iconDataUri, description } = newTrip;
-    const iconURL = iconDataUri || "";
-    const members = selectedMembers.map(m => m.uid);
-    const contributors = selectedMembers.map(m => ({ uid: m.uid, name: m.name || m.username, amount: parseInt(m.contribution || 0) }));
-    const total = contributors.reduce((sum, c) => sum + c.amount, 0);
-
-    try {
-      const tripDoc = await addDoc(collection(db, "trips"), { 
-        name: name || `${from} to ${to}`, 
-        from: from || "", 
-        to: to || "", 
-        location: location || `${from} → ${to}`, 
-        description: description || "",
-        startDate: startDate || "", 
-        endDate: endDate || "", 
-        members, 
-        createdBy: user.uid, 
-        createdAt: new Date().toISOString() 
-      });
-      await setDoc(doc(db, "groupChats", tripDoc.id), { tripId: tripDoc.id, name: `${from} → ${to}`, members, iconURL, createdBy: user.uid, createdAt: new Date().toISOString() });
-      await setDoc(doc(db, "budgets", tripDoc.id), { tripId: tripDoc.id, tripName: name, total, used: 0, contributors, createdBy: user.uid, createdAt: new Date().toISOString() });
-      
-      const tripDetails = { id: tripDoc.id, name, from, to, location, startDate, endDate, members };
-      setCreatedTripDetails(tripDetails);
-      setLatestTripId(tripDoc.id);
-
-      if (!options?.keepOpen) {
-        handleCloseDrawer();
-      }
-
-      return tripDetails;
-    } catch (error) { 
-      alert(error.message); 
-      throw error;
-    }
-  };
 
   const fetchFriendsNetwork = async () => {
     if (!user) return;
@@ -527,7 +438,7 @@ export default function Trips() {
     upcomingTrips,
     ongoingTrips,
     pastTrips
-  ], [filteredTrips, upcomingTrips, ongoingTrips, pastTrips]);
+  ], [filteredTrips, upcomingTrips, ongoingTrips, pastTrips, sortPinnedFirst]);
 
   const scrollToAndHighlightTrip = useCallback((tripId, targetColor) => {
     const element = document.getElementById(`trip-frame-${tripId}`);
@@ -554,449 +465,2576 @@ export default function Trips() {
     const isNew = trip.id === latestTripId;
     const isSelected = selectedTrip?.id === trip.id && actionMode;
 
+    const startDate = trip?.startDate ? new Date(trip.startDate) : null;
+    const endDate = trip?.endDate ? new Date(trip.endDate) : null;
+
+    const now = new Date();
+
+    const isValidStartDate =
+      startDate instanceof Date && !Number.isNaN(startDate.getTime());
+
+    const isValidEndDate =
+      endDate instanceof Date && !Number.isNaN(endDate.getTime());
+
+    let tripStatus = "Upcoming";
+
+    if (isValidStartDate && isValidEndDate) {
+      if (now > endDate) {
+        tripStatus = "Past";
+      } else if (now >= startDate && now <= endDate) {
+        tripStatus = "Ongoing";
+      }
+    }
+
+    const tripDays =
+      isValidStartDate && isValidEndDate
+        ? Math.max(
+            1,
+            Math.ceil(
+              (new Date(
+                endDate.getFullYear(),
+                endDate.getMonth(),
+                endDate.getDate()
+              ) -
+                new Date(
+                  startDate.getFullYear(),
+                  startDate.getMonth(),
+                  startDate.getDate()
+                )) /
+                (1000 * 60 * 60 * 24)
+            ) + 1
+          )
+        : null;
+
+    const totalBudget = Number(
+      trip?.budget?.total || trip?.budget?.amount || 0
+    );
+
+    const usedBudget = Number(trip?.budget?.used || 0);
+
+    const budgetProgress =
+      totalBudget > 0
+        ? Math.min(100, Math.max(0, (usedBudget / totalBudget) * 100))
+        : 0;
+
+    const remainingBudget = Math.max(0, totalBudget - usedBudget);
+
+    const isOverBudget =
+      totalBudget > 0 && usedBudget > totalBudget;
+
+    const hasTripImage = isValidImageUrl(trip?.iconURL);
+
+    const tripCategory =
+      trip?.category ||
+      trip?.tripType ||
+      trip?.type ||
+      "Adventure";
+
+    const locationText =
+      trip?.location ||
+      trip?.destination ||
+      trip?.place ||
+      "Trip destination";
+
+    const formatDate = (date) => {
+      if (!date || Number.isNaN(date.getTime())) return "";
+
+      return date.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+      });
+    };
+
+    const formattedDateRange =
+      isValidStartDate && isValidEndDate
+        ? `${formatDate(startDate)} to ${formatDate(endDate)}`
+        : "Dates not set";
+
+    const statusColor =
+      tripStatus === "Ongoing"
+        ? "#34d399"
+        : tripStatus === "Upcoming"
+          ? "#60a5fa"
+          : "#a1a1aa";
+
+    const handleCardClick = () => {
+      if (isLongPressTriggeredRef.current) {
+        isLongPressTriggeredRef.current = false;
+        return;
+      }
+
+      navigate(`/trips/${trip.id}`);
+    };
+
+    const handleMenuClick = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+
+      setSelectedTrip(trip);
+      if (isDesktop) {
+        setDesktopMenuAnchorEl(e.currentTarget);
+      } else {
+        setActionMode(true);
+      }
+    };
+
+    const handleChatClick = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+
+      navigate(`/group/${trip.id}`);
+    };
+
     return (
-      <Slide in direction="up" timeout={isNew ? 600 : 0} mountOnEnter unmountOnExit key={trip.id}>
-        <div
-          style={{
-            filter: actionMode && !isSelected ? "blur(4px)" : "none",
-            opacity: actionMode && !isSelected ? 0.35 : 1,
-            transition: "all 0.3s ease"
+      <Slide
+        in={true}
+        direction="up"
+        timeout={isNew ? 600 : 0}
+        mountOnEnter
+        unmountOnExit
+        key={trip.id}
+      >
+        <Box
+          sx={{
+            width: "100%",
+            filter:
+              actionMode && !isSelected
+                ? "blur(4px)"
+                : "none",
+            opacity:
+              actionMode && !isSelected
+                ? 0.35
+                : 1,
+            transform:
+              isSelected
+                ? "scale(1.02)"
+                : "scale(1)",
+            transition: "all 0.35s cubic-bezier(0.16,1,0.3,1)",
+            position: "relative",
           }}
         >
           <Card
             id={`trip-${trip.id}`}
             onMouseDown={(e) => {
-              coordinatesRef.current = { x: e.clientX, y: e.clientY };
+              coordinatesRef.current = {
+                x: e.clientX,
+                y: e.clientY,
+              };
+
               isLongPressTriggeredRef.current = false;
+
               timeoutRef.current = setTimeout(() => {
                 isLongPressTriggeredRef.current = true;
+
                 setSelectedTrip(trip);
-                setActionMode(true);
+                if (!isDesktop) setActionMode(true);
               }, 600);
             }}
-            onTouchStart={(e) => {
-              coordinatesRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-              isLongPressTriggeredRef.current = false;
-              timeoutRef.current = setTimeout(() => {
-                isLongPressTriggeredRef.current = true;
-                setSelectedTrip(trip);
-                setActionMode(true);
-              }, 600);
+            onMouseUp={() => {
+              if (timeoutRef.current) {
+                clearTimeout(timeoutRef.current);
+                timeoutRef.current = null;
+              }
+            }}
+            onMouseLeave={() => {
+              if (timeoutRef.current) {
+                clearTimeout(timeoutRef.current);
+                timeoutRef.current = null;
+              }
             }}
             onMouseMove={(e) => {
               if (!timeoutRef.current) return;
-              if (Math.abs(e.clientX - coordinatesRef.current.x) > 10 || Math.abs(e.clientY - coordinatesRef.current.y) > 10) {
+
+              if (
+                Math.abs(
+                  e.clientX - coordinatesRef.current.x
+                ) > 10 ||
+                Math.abs(
+                  e.clientY - coordinatesRef.current.y
+                ) > 10
+              ) {
+                clearTimeout(timeoutRef.current);
+                timeoutRef.current = null;
+              }
+            }}
+            onTouchStart={(e) => {
+              coordinatesRef.current = {
+                x: e.touches[0].clientX,
+                y: e.touches[0].clientY,
+              };
+
+              isLongPressTriggeredRef.current = false;
+
+              timeoutRef.current = setTimeout(() => {
+                isLongPressTriggeredRef.current = true;
+
+                setSelectedTrip(trip);
+                if (!isDesktop) setActionMode(true);
+              }, 600);
+            }}
+            onTouchEnd={() => {
+              if (timeoutRef.current) {
                 clearTimeout(timeoutRef.current);
                 timeoutRef.current = null;
               }
             }}
             onTouchMove={(e) => {
               if (!timeoutRef.current) return;
-              if (Math.abs(e.touches[0].clientX - coordinatesRef.current.x) > 10 || Math.abs(e.touches[0].clientY - coordinatesRef.current.y) > 10) {
+
+              if (
+                Math.abs(
+                  e.touches[0].clientX -
+                    coordinatesRef.current.x
+                ) > 10 ||
+                Math.abs(
+                  e.touches[0].clientY -
+                    coordinatesRef.current.y
+                ) > 10
+              ) {
                 clearTimeout(timeoutRef.current);
                 timeoutRef.current = null;
               }
             }}
-            onClick={() => navigate(`/trips/${trip.id}`)}
+            onClick={handleCardClick}
             sx={{
-              backdropFilter: "blur(12px)",
-              backgroundImage: `url(${trip?.iconURL})`,
-              backgroundSize: "cover",
-              backgroundColor: mode === "dark" ? "#313131ff" : "#e4e4e4ff",
-              backgroundPosition: "center",
-              borderRadius: 6,
+              position: "relative",
+              width: "100%",
+              minHeight: { xs: 80, sm: 150, md: 440, lg: 290 },
+              borderRadius: { xs: "28px", sm: "30px", md: "34px" },
               overflow: "hidden",
-              color: mode === "dark" ? "#fff" : "#000",
-              boxShadow: mode === "dark" ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.05)`,
-              transition: "transform 0.3s ease",
               cursor: "pointer",
+              color: "#fff",
+              backgroundColor:
+                mode === "dark"
+                  ? "#18191d"
+                  : "#e4e4e4",
+              backgroundImage: hasTripImage
+                ? `url("${trip.iconURL}")`
+                : "none",
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              backgroundRepeat: "no-repeat",
+              border: "0px solid rgba(255,255,255,0.18)",
+              boxShadow: `inset 0 1px 1px rgba(255,255,255,0.22), inset 0 -1px 2px rgba(0,0,0,0.35)`,
+              backdropFilter: "blur(16px)",
+              WebkitBackdropFilter: "blur(16px)",
               WebkitTapHighlightColor: "transparent",
-              '&:hover': { transform: "scale(1.015)" },
+              transition: "transform 300ms cubic-bezier(0.16,1,0.3,1), border-color 300ms ease",
+              "&:hover": {
+                transform: "scale(1.012)",
+                borderColor: "rgba(255,255,255,0.3)",
+              },
+              "&:active": {
+                transform: "scale(0.992)",
+              },
               ...(isSelected && {
-                transform: "scale(1.03) translateY(-4px) !important",
-                zIndex: 10
-              })
+                transform: "scale(1.025) translateY(-4px)",
+                zIndex: 20,
+                borderColor: "rgba(255,255,255,0.42)",
+              }),
+              "@media (max-width: 600px)": {
+                minHeight: 230,
+                borderRadius: "26px",
+              },
             }}
           >
-            <Tooltip title="Trip Menu Matrix Options">
-              <IconButton
-                onClick={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  setSelectedTrip(trip);
-                  setActionMode(true);
-                }}
-                sx={{
-                  position: 'absolute',
-                  top: 5,
-                  right: 5,
-                  zIndex: 50,
-                  color: mode === 'dark' ? '#ffffff' : '#000000',
-                  background: mode === "dark" ? "rgba(30, 30, 30, 0.22)" : "rgba(255, 255, 255, 0.4)",
-                  boxShadow: theme.palette.mode === "dark" ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
-                  backdropFilter: 'blur(20px)',
-                  '&:hover': { backgroundColor: mode === 'dark' ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.1)' }
-                }}
-              >
-                <MoreVertIcon sx={{ fontSize: 20 }} /> 
-              </IconButton>
-            </Tooltip>
+            <Box
+              sx={{
+                position: "absolute",
+                inset: 0,
+                background: hasTripImage
+                  ? isDarkMode ?  `linear-gradient(180deg, rgba(0, 0, 0, 0.13) 0%, rgba(0, 0, 0, 0.59) 30%, rgba(0, 0, 0, 0.67) 57%, rgba(0, 0, 0, 0.81) 100%)`
+                  : `linear-gradient(180deg, rgba(0, 0, 0, 0.03) 0%, rgba(0, 0, 0, 0.29) 30%, rgba(0, 0, 0, 0.37) 57%, rgba(0, 0, 0, 0.51) 100%)`
+                  : `linear-gradient(180deg, rgba(30,30,30,0.65), rgba(10,10,10,0.95))`,
+                pointerEvents: "none",
+                zIndex: 0,
+              }}
+            />
 
-            <CardContent 
-              sx={{ 
-                p: 2, 
-                backgroundColor: mode === "dark" ? "rgba(0, 0, 0, 0.4)" : "rgba(255, 255, 255, 0.4)", 
-                backdropFilter: "blur(12px)",
-                border: `1px solid ${mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)"}`,
-                borderRadius: '16px',
-                '&:last-child': { pb: 2 }
+            <Box
+              sx={{
+                position: "absolute",
+                inset: 0,
+                background: "linear-gradient(180deg, rgba(255,255,255,0.1), transparent 30%)",
+                pointerEvents: "none",
+                zIndex: 1,
+              }}
+            />
+
+            <Box
+              sx={{
+                position: "absolute",
+                top: { xs: 18, sm: 24, md: 28 },
+                left: { xs: 18, sm: 28, md: 32 },
+                right: { xs: 18, sm: 28, md: 32 },
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 1,
+                zIndex: 5,
               }}
             >
-              <Box 
-                sx={{ 
-                  display: "flex", 
-                  alignItems: "center", 
-                  justifyContent: "space-between",
-                  gap: 2,
-                  width: "100%",
-                  overflow: "hidden" 
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1,
+                  minWidth: 0,
+                  overflow: "hidden",
                 }}
               >
-                <Box 
-                  sx={{ 
-                    display: "flex", 
-                    alignItems: "center", 
-                    gap: 1.5, 
-                    minWidth: 0, 
-                    flex: 1 
+                <Box
+                  sx={{
+                    height: 28,
+                    px: { xs: 1.5, sm: 1.2 },
+                    borderRadius: "24px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1,
+                    flexShrink: 0,
+                    background: "rgba(255, 255, 255, 0.1)",
+                    border: "0px solid rgba(255,255,255,0.25)",
+                    boxShadow: `inset 0 1px 1px rgba(255,255,255,0.18), inset 0 -1px 2px rgba(0,0,0,0.16)`,
+                    backdropFilter: "blur(20px)",
+                    WebkitBackdropFilter: "blur(20px)",
                   }}
                 >
-                  <Typography 
-                    variant="h6" 
-                    fontWeight="700" 
-                    sx={{ 
-                      whiteSpace: "nowrap", 
-                      overflow: "hidden", 
-                      textOverflow: "ellipsis",
-                      flexShrink: 1, 
-                      color: mode === "dark" ? "#ffffff" : "#111111"
+                  <Box
+                    sx={{
+                      width: 9,
+                      height: 9,
+                      borderRadius: "50%",
+                      backgroundColor: statusColor,
+                      boxShadow: `0 0 10px ${statusColor}80`,
+                    }}
+                  />
+
+                  <Typography
+                    sx={{
+                      fontSize: { xs: "0.78rem", sm: "0.95rem" },
+                      whiteSpace: "nowrap",
+                      color: '#ffffff',
                     }}
                   >
-                    {trip.name}
+                    {tripStatus}
                   </Typography>
                 </Box>
 
-                <AvatarGroup 
-                  max={3} 
-                  sx={{ 
-                    flexShrink: 0, 
-                    mr: 4,
-                    '& .MuiAvatar-root': { 
-                      width: 26, 
-                      height: 26, 
-                      fontSize: '0.7rem', 
-                      fontWeight: 600,
-                      border: 0, 
-                      backgroundClip: 'padding-box', 
-                      boxShadow: theme.palette.mode === "dark" 
-                        ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` 
-                        : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
-                      marginLeft: '-8px !important', 
-                    },
-                    '& .MuiAvatarGroup-avatar': {
-                      backgroundColor: theme.palette.mode === "dark" ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.08)",
-                      color: theme.palette.text.secondary,
-                      fontVariantNumeric: 'tabular-nums', 
-                    }
+                <Box
+                  sx={{
+                    height: 28,
+                    px: { xs: 1.5, sm: 1.2 },
+                    maxWidth: { xs: 120, sm: 180 },
+                    borderRadius: "24px",
+                    display: "flex",
+                    alignItems: "center",
+                    background: "rgba(255,255,255,0.1)",
+                    border: "0px solid rgba(255,255,255,0.20)",
+                    backdropFilter: "blur(20px)",
+                    WebkitBackdropFilter: "blur(20px)",
+                    overflow: "hidden",
                   }}
                 >
-                  {trip.memberProfiles?.map((m) => (
-                    <Tooltip title={m.name || `@${m.username}`} key={m.uid} arrow>
-                      <Avatar 
-                        src={m.photoURL || `https://api.dicebear.com/7.x/identicon/svg?seed=${m.uid}`} 
-                        alt={m.name || m.username} 
-                      />
-                    </Tooltip>
-                  ))}
-                </AvatarGroup>
+                  <Typography
+                    sx={{
+                      fontSize: { xs: "0.78rem", sm: "0.95rem" },
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      color: '#ffffff',
+                    }}
+                  >
+                    {tripCategory}
+                  </Typography>
+                </Box>
               </Box>
-              
-              <Box 
-                sx={{ 
-                  display: "flex", 
-                  alignItems: "center", 
-                  gap: 0.5, 
-                  color: "text.secondary",
-                  minWidth: 0,
-                  flexShrink: 2 
+
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: { xs: 0.5, sm: 1 },
+                  flexShrink: 0,
                 }}
               >
-                <LocationOn sx={{ fontSize: 16, flexShrink: 0 }} />
-                <Typography 
-                  variant="body2" 
-                  sx={{ 
-                    whiteSpace: "nowrap", 
-                    overflow: "hidden", 
-                    textOverflow: "ellipsis" 
+                {trip.memberProfiles?.length > 0 && (
+                  <AvatarGroup
+                    max={3}
+                    sx={{
+                      display: { xs: "flex", sm: "flex" },
+                      mr: 0.5,
+                      "& .MuiAvatar-root": {
+                        width: { sm: 18, md: 32 },
+                        height: { sm: 18, md: 32 },
+                        fontSize: "0.75rem",
+                        fontWeight: 700,
+                        border: "0px solid rgba(20,20,25,0.8)",
+                        backgroundColor: "rgba(255,255,255,0.1)",
+                        backdropFilter: "blur(12px)",
+                        boxShadow: 0,
+                      },
+                      "& .MuiAvatarGroup-avatar": {
+                        backgroundColor: "rgba(255, 255, 255, 0.2)",
+                        boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)',
+                        color: "#fff",
+                        border: "0px solid rgba(255,255,255,0.25)",
+                      },
+                    }}
+                  >
+                    {trip.memberProfiles.map((member) => (
+                      <Tooltip
+                        title={member.name || `@${member.username}`}
+                        key={member.uid}
+                        arrow
+                      >
+                        <Avatar
+                          src={member.photoURL || `https://api.dicebear.com/7.x/identicon/svg?seed=${member.uid}`}
+                          alt={member.name || member.username}
+                        />
+                      </Tooltip>
+                    ))}
+                  </AvatarGroup>
+                )}
+
+                <Tooltip title="Trip options">
+                  <IconButton
+                    onClick={handleMenuClick}
+                    sx={{
+                      width: { xs: 38, sm: 32 },
+                      height: { xs: 38, sm: 32 },
+                      borderRadius: "50%",
+                      color: "#fff",
+                      background: "rgba(255,255,255,0.15)",
+                      border: "0px solid rgba(255,255,255,0.18)",
+                      backdropFilter: "blur(20px)",
+                      WebkitBackdropFilter: "blur(20px)",
+                      boxShadow: `inset 0 1px 1px rgba(255,255,255,0.13), inset 0 -1px 2px rgba(0,0,0,0.25)`,
+                      "&:hover": {
+                        background: "rgba(255,255,255,0.14)",
+                      },
+                    }}
+                  >
+                    <MoreHoriz
+                      sx={{
+                        fontSize: { xs: 23, sm: 24 },
+                      }}
+                    />
+                  </IconButton>
+                </Tooltip>
+              </Box>
+            </Box>
+
+            <Box
+              sx={{
+                position: "absolute",
+                left: { xs: 20, sm: 32, md: 42 },
+                right: { xs: 20, sm: 32, md: 42 },
+                bottom: { xs: 70, sm: 105, md: 100 },
+                zIndex: 3,
+              }}
+            >
+              <Typography
+                sx={{
+                  fontSize: { xs: "1.5rem", sm: "2rem", md: "2rem" },
+                  fontWeight: 800,
+                  letterSpacing: "-1.8px",
+                  color: "#fff",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  mb: -0.2,
+                }}
+              >
+                {trip.name || "Untitled Trip"}
+              </Typography>
+
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1,
+                  mb: 0,
+                  minWidth: 0,
+                }}
+              >
+                <LocationOn
+                  sx={{
+                    fontSize: { xs: 16, sm: 18 },
+                    color: "#cacaca",
+                    flexShrink: 0,
+                  }}
+                />
+
+                <Typography
+                  sx={{
+                    fontSize: { xs: "0.8rem", sm: "0.9rem", md: "0.9rem" },
+                    fontWeight: 700,
+                    color: "#cfcfcf",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    textShadow: "0 2px 10px rgba(0,0,0,0.4)",
                   }}
                 >
-                  {trip.location} — {new Date(trip.startDate).toLocaleDateString([], {month: 'short', day: 'numeric'})} to {new Date(trip.endDate).toLocaleDateString([], {month: 'short', day: 'numeric', year: 'numeric'})}
+                  {locationText}
                 </Typography>
               </Box>
 
-              {trip.budget && (
-                <Box
-                  mt={1.5}
-                  p={1.2}
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: { xs: 1, sm: 1.3 },
+                  flexWrap: "wrap",
+                }}
+              >
+                <CalendarMonth
                   sx={{
-                    borderRadius: 3,
-                    background: mode === "dark" ? "rgba(0, 0, 0, 0.3)" : "rgba(255, 255, 255, 0.4)",
-                    border: `1px solid ${mode === "dark" ? "rgba(255, 255, 255, 0.06)" : "rgba(0, 0, 0, 0.05)"}`,
-                    backdropFilter: "blur(8px)",
+                    fontSize: { xs: 16, sm: 18 },
+                    color: "#cacaca",
+                  }}
+                />
+
+                <Typography
+                  sx={{
+                    fontSize: { xs: "0.8rem", sm: "0.9rem", md: "0.9rem" },
+                    fontWeight: 450,
+                    color: "#cfcfcf",
                   }}
                 >
-                  <Box display="flex" justifyContent="space-between" alignItems="center" mb={0.5}>
-                    <Typography variant="caption" sx={{ fontWeight: 700, color: mode === "dark" ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.6)" }}>
-                      💰 Budget & Expenses
-                    </Typography>
-                    <Typography variant="caption" sx={{ fontWeight: 800, color: (trip.budget.used || 0) > (trip.budget.total || trip.budget.amount || 0) ? "error.main" : "text.secondary" }}>
-                      ₹{trip.budget.used || 0} / ₹{trip.budget.total || trip.budget.amount || 0}
+                  {formattedDateRange}
+                </Typography>
+
+                {tripDays && (
+                  <Box
+                    sx={{
+                      px: 1.5,
+                      py: 0.3,
+                      borderRadius: "20px",
+                      background: "rgba(255,255,255,0.16)",
+                      border: "0px solid rgba(255,255,255,0.12)",
+                      backdropFilter: "blur(12px)",
+                      WebkitBackdropFilter: "blur(12px)",
+                      boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.04)',
+                    }}
+                  >
+                    <Typography
+                      sx={{
+                        fontSize: { xs: "0.72rem", sm: "0.85rem" },
+                        fontWeight: 850,
+                        color: "#e6e6e6",
+                      }}
+                    >
+                      {tripDays} {tripDays === 1 ? "Day" : "Days"}
                     </Typography>
                   </Box>
-                  <LinearProgress
-                    variant="determinate"
-                    value={Math.min(100, (trip.budget.total || trip.budget.amount) ? ((trip.budget.used || 0) / (trip.budget.total || trip.budget.amount)) * 100 : 0)}
+                )}
+              </Box>
+            </Box>
+
+            <Box
+              sx={{
+                position: "absolute",
+                left: { xs: 20, sm: 32, md: 42 },
+                right: { xs: 20, sm: 32, md: 42 },
+                bottom: { xs: 18, sm: 24, md: 28 },
+                zIndex: 5,
+              }}
+            >
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "flex-end",
+                  justifyContent: "space-between",
+                  gap: 2,
+                }}
+              >
+                <Box
+                  sx={{
+                    minWidth: 0,
+                    flex: 1,
+                    maxWidth: { xs: 190, sm: 210 },
+                  }}
+                >
+                  {totalBudget > 0 ? (
+                    <>
+                      <Typography
+                        sx={{
+                          fontSize: { xs: "0.95rem", sm: "1rem" },
+                          fontWeight: 750,
+                          color: "#dadada",
+                          mb: 0.7,
+                        }}
+                      >
+                        ₹{usedBudget.toLocaleString("en-IN")} / ₹{totalBudget.toLocaleString("en-IN")}
+                      </Typography>
+
+                      <LinearProgress
+                        variant="determinate"
+                        value={budgetProgress}
+                        sx={{
+                          height: 9,
+                          borderRadius: 10,
+                          backdropFilter: "blur(12px)",
+                          webkitBackdropFilter: "blur(12px)",
+                          backgroundColor: "rgba(255,255,255,0.18)",
+                          "& .MuiLinearProgress-bar": {
+                            borderRadius: 10,
+                            backgroundColor: isOverBudget ? "#f87171" : "#fff",
+                          },
+                        }}
+                      />
+
+                      <Typography
+                        sx={{
+                          mt: 0.6,
+                          fontSize: "0.65rem",
+                          fontWeight: 650,
+                          color: "rgba(255,255,255,0.58)",
+                          display: { xs: "none", sm: "block" },
+                        }}
+                      >
+                        {isOverBudget
+                          ? "Budget exceeded"
+                          : `₹${remainingBudget.toLocaleString("en-IN")} remaining`}
+                      </Typography>
+                    </>
+                  ) : (
+                    <Typography
+                      sx={{
+                        fontSize: "0.9rem",
+                        fontWeight: 700,
+                        color: "rgba(255,255,255,0.65)",
+                      }}
+                    >
+                      No budget set
+                    </Typography>
+                  )}
+                </Box>
+
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: { xs: 0.8, sm: 1.5 },
+                    flexShrink: 0,
+                  }}
+                >
+                  <Button
+                    onClick={handleChatClick}
                     sx={{
-                      borderRadius: 10,
-                      height: 6,
-                      bgcolor: mode === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
-                      "& .MuiLinearProgress-bar": {
-                        bgcolor: (trip.budget.used || 0) > (trip.budget.total || trip.budget.amount || 0)
-                          ? "error.main"
-                          : mode === "dark"
-                          ? "#ffffff"
-                          : "#111111",
-                        borderRadius: 10,
+                      width: { xs: 38, sm: 38 },
+                      height: { xs: 38, sm: 38 },
+                      px: { xs: 0.1, sm: 0.1 },
+                      borderRadius: "30px",
+                      color: "#fff",
+                      textTransform: "none",
+                      background: "rgba(255,255,255,0.10)",
+                      border: "0px solid rgba(255,255,255,0.20)",
+                      backdropFilter: "blur(18px)",
+                      WebkitBackdropFilter: "blur(18px)",
+                      boxShadow: `inset 0 1px 1px rgba(255,255,255,0.14), inset 0 -1px 2px rgba(0,0,0,0.2)`,
+                      "&:hover": {
+                        background: "rgba(255,255,255,0.18)",
                       },
                     }}
-                  />
-                  <Box display="flex" justifyContent="space-between" alignItems="center" mt={0.5}>
-                    <Typography variant="caption" sx={{ fontSize: "0.68rem", opacity: 0.6 }}>
-                      {trip.budget.expenses?.length || 0} recorded expenses
-                    </Typography>
-                    <Typography variant="caption" sx={{ fontSize: "0.68rem", fontWeight: 700, color: mode === "dark" ? "#a7f3d0" : "#059669" }}>
-                      ₹{Math.max(0, (trip.budget.total || trip.budget.amount || 0) - (trip.budget.used || 0))} remaining
-                    </Typography>
-                  </Box>
-                </Box>
-              )}
+                  >
+                    <ChatBubbleOutline
+                      sx={{
+                        fontSize: { xs: 18, sm: 18 },
+                      }}
+                    />
+                  </Button>
 
-              <Box mt={2}>
-                <Typography variant="caption" color={mode === "dark" ? "#ccc" : "#555"}>Timeline: {trip.timelineStats?.completed || 0} / {trip.timelineStats?.total || 0} completed</Typography>
-                <LinearProgress
-                  value={trip.timelineProgress || 0}
-                  variant="determinate"
-                  sx={{ mt: 0.5, borderRadius: 20, height: 7, bgcolor: mode === "dark" ? "#ffffff36" : "#00000018", "& .MuiLinearProgress-bar": { bgcolor: mode === "dark" ? "#ffffff" : "#3d3d3dff", borderRadius: 20 } }}
-                />
+                  <Button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+
+                      if (timeoutRef.current) {
+                        clearTimeout(timeoutRef.current);
+                        timeoutRef.current = null;
+                      }
+
+                      navigate(`/trips/${trip.id}`);
+                    }}
+                    endIcon={
+                      <ArrowForward
+                        sx={{
+                          fontSize: { xs: 20, sm: 24 },
+                        }}
+                      />
+                    }
+                    sx={{
+                      borderRadius: "30px",
+                      color: "#fff",
+                      textTransform: "none",
+                      fontSize: { xs: "0.9rem", sm: "1.05rem" },
+                      fontWeight: 700,
+                      background: "rgba(255,255,255,0)",
+                      textDecoration: "underline",
+                    }}
+                  >
+                    Details
+                  </Button>
+                </Box>
               </Box>
-            </CardContent>
+            </Box>
           </Card>
-        </div>
+        </Box>
       </Slide>
     );
   };
 
-  const HorizontalInfiniteCalendar = React.memo(({ trips = [] }) => {
-    const [days, setDays] = useState([]);
-    
+  const HorizontalInfiniteCalendar = React.memo(({ trips = [], isDesktopColumn = false }) => {
+    const [viewDate, setViewDate] = useState(
+      () => new Date(today.getFullYear(), today.getMonth(), 1)
+    );
+
+    const scrollContainerRef = useRef(null);
+
+    const isViewingCurrentMonth =
+      viewDate.getFullYear() === today.getFullYear() &&
+      viewDate.getMonth() === today.getMonth();
+
+    const handlePrevMonth = () => {
+      setViewDate(
+        (prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
+      );
+    };
+
+    const handleNextMonth = () => {
+      setViewDate(
+        (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
+      );
+    };
+
+    const handleResetToday = () => {
+      setViewDate(new Date(today.getFullYear(), today.getMonth(), 1));
+    };
+
+    const year = viewDate.getFullYear();
+    const month = viewDate.getMonth();
+    const totalDaysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const getTripImage = (trip) =>
+      trip?.profilePic ||
+      trip?.profilePicture ||
+      trip?.tripPic ||
+      trip?.tripImage ||
+      trip?.imageUrl ||
+      trip?.imageURL ||
+      trip?.image ||
+      trip?.photoURL ||
+      trip?.photoUrl ||
+      trip?.iconURL ||
+      trip?.iconUrl ||
+      "";
+
+    const getTripTitle = (trip) =>
+      trip?.name || trip?.title || trip?.location || "Trip";
+
+    const getTripDateRange = (trip) => {
+      if (!trip?.startDate || !trip?.endDate) return "";
+
+      const start = new Date(trip.startDate);
+      const end = new Date(trip.endDate);
+
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+        return "";
+      }
+
+      const startText = start.toLocaleDateString("default", {
+        day: "numeric",
+        month: "short",
+      });
+
+      const endText = end.toLocaleDateString("default", {
+        day: "numeric",
+        month: "short",
+      });
+
+      return `${startText} – ${endText}`;
+    };
+
+    const getTripDuration = (trip) => {
+      if (!trip?.startDate || !trip?.endDate) return "";
+
+      const start = new Date(trip.startDate);
+      const end = new Date(trip.endDate);
+
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+        return "";
+      }
+
+      const startDay = new Date(start);
+      const endDay = new Date(end);
+      startDay.setHours(0, 0, 0, 0);
+      endDay.setHours(0, 0, 0, 0);
+
+      const days = Math.max(
+        1,
+        Math.round((endDay - startDay) / (1000 * 60 * 60 * 24)) + 1
+      );
+
+      return `${days} ${days === 1 ? "day" : "days"}`;
+    };
+
+    const getTripForDate = (date) => {
+      return trips.filter((trip) => {
+        if (!trip?.startDate || !trip?.endDate) return false;
+
+        const start = new Date(trip.startDate);
+        const end = new Date(trip.endDate);
+        const target = new Date(date);
+
+        start.setHours(0, 0, 0, 0);
+        end.setHours(23, 59, 59, 999);
+        target.setHours(12, 0, 0, 0);
+
+        return target >= start && target <= end;
+      });
+    };
+
+    const handleTripClick = (trip, color) => {
+      if (!trip) return;
+
+      scrollToAndHighlightTrip(trip.id, color);
+      setSelectedTrip(trip);
+      setActionMode(true);
+    };
+
+    const tripsInMonth = useMemo(() => {
+      const startOfMonth = new Date(year, month, 1, 0, 0, 0, 0);
+      const endOfMonth = new Date(year, month + 1, 0, 23, 59, 59, 999);
+
+      return trips.filter((trip) => {
+        if (!trip?.startDate || !trip?.endDate) return false;
+
+        const start = new Date(trip.startDate);
+        const end = new Date(trip.endDate);
+
+        return start <= endOfMonth && end >= startOfMonth;
+      });
+    }, [trips, year, month]);
+
+    const matrixDays = useMemo(() => {
+      const firstDayOfWeek = new Date(year, month, 1).getDay();
+      const prevMonthDaysCount = new Date(year, month, 0).getDate();
+      const items = [];
+
+      for (let i = firstDayOfWeek; i > 0; i -= 1) {
+        items.push({
+          date: new Date(year, month - 1, prevMonthDaysCount - i + 1),
+          isCurrentMonth: false,
+        });
+      }
+
+      for (let d = 1; d <= totalDaysInMonth; d += 1) {
+        items.push({
+          date: new Date(year, month, d),
+          isCurrentMonth: true,
+        });
+      }
+
+      const remainder = items.length % 7;
+
+      if (remainder !== 0) {
+        const trailingNeeded = 7 - remainder;
+
+        for (let d = 1; d <= trailingNeeded; d += 1) {
+          items.push({
+            date: new Date(year, month + 1, d),
+            isCurrentMonth: false,
+          });
+        }
+      }
+
+      return items;
+    }, [year, month, totalDaysInMonth]);
+
+    const monthDaysList = useMemo(
+      () =>
+        Array.from(
+          { length: totalDaysInMonth },
+          (_, index) => new Date(year, month, index + 1)
+        ),
+      [year, month, totalDaysInMonth]
+    );
+
     useEffect(() => {
-      const start = new Date(); start.setDate(today.getDate() - 4);
-      setDays(Array.from({ length: 24 }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; }));
-    }, []);
+      if (isDesktopColumn || !scrollContainerRef.current) return;
+
+      if (isViewingCurrentMonth) {
+        const todayElement = scrollContainerRef.current.querySelector(
+          "#cal-day-today"
+        );
+
+        if (todayElement) {
+          todayElement.scrollIntoView({
+            behavior: "smooth",
+            inline: "center",
+            block: "nearest",
+          });
+        }
+      } else {
+        scrollContainerRef.current.scrollTo({
+          left: 0,
+          behavior: "smooth",
+        });
+      }
+    }, [viewDate, isDesktopColumn, isViewingCurrentMonth]);
+
+    const softBorder = isDarkMode
+      ? "rgba(255,255,255,0.075)"
+      : "rgba(0,0,0,0.065)";
+
+    const controlBackground = isDarkMode
+      ? "rgba(255,255,255,0.055)"
+      : "rgba(0,0,0,0.045)";
+
+    const secondaryText = isDarkMode
+      ? "rgba(255,255,255,0.55)"
+      : "rgba(0,0,0,0.5)";
+
+    const calendarButtonSx = {
+      width: 32,
+      height: 32,
+      borderRadius: 8,
+      color: "inherit",
+      bgcolor: controlBackground,
+      border: `0px solid ${softBorder}`,
+      transition: "background-color 180ms ease, transform 180ms ease",
+      boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)',
+      "&:hover": {
+        bgcolor: isDarkMode
+          ? "rgba(255,255,255,0.095)"
+          : "rgba(0,0,0,0.075)",
+        transform: "translateY(-1px)",
+      },
+    };
+
+    const todayButtonSx = {
+      minWidth: "auto",
+      px: 1.25,
+      py: 0.45,
+      borderRadius: 99,
+      textTransform: "none",
+      fontSize: "0.7rem",
+      fontWeight: 800,
+      color: "inherit",
+      bgcolor: controlBackground,
+      border: `0px solid ${softBorder}`,
+      boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)',
+      "&:hover": {
+        bgcolor: isDarkMode
+          ? "rgba(255,255,255,0.095)"
+          : "rgba(0,0,0,0.075)",
+      },
+    };
 
     return (
-      <Box sx={{ position: 'relative', pt: 1, pb: 0.5 }}>
-        <Box sx={{ display: "flex", overflowX: "auto", px: 2, gap: 1.2, "&::-webkit-scrollbar": { display: "none" } }}>
-          {days.map((date, i) => {
-            const isCurrent = isSameDay(date, today);
-            const active = trips.filter(t => date >= new Date(t.startDate) && date <= new Date(t.endDate));
-            const hasTrips = active.length > 0;
-            const markerColor = hasTrips ? getTripColor(active[0].id) : "transparent";
-
-            return (
+      <Box
+        sx={{
+          position: "relative",
+          width: "100%",
+          minWidth: 0,
+          pt: 0.5,
+          pb: 0.5,
+        }}
+      >
+        {isDesktopColumn ? (
+          <Box sx={{ minWidth: 0 }}>
+            <Box
+              sx={{
+                mb: 1.8,
+                p: 0.5,
+                borderRadius: "16px",
+                bgcolor: 'transparent',
+                border: `0px solid ${softBorder}`,
+              }}
+            >
               <Box
-                key={i} id={isCurrent ? 'cal-day-today' : undefined}
-                onClick={() => { 
-                  if (hasTrips) {
-                    const targetTrip = active[0];
-                    scrollToAndHighlightTrip(targetTrip.id, markerColor);
-                    setSelectedTrip(targetTrip);
-                    setActionMode(true);
-                  } 
-                }}
                 sx={{
-                  minWidth: 46, height: 62, borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", justifyOrigin: "center", justifyContent: "center", position: "relative",
-                  background: hasTrips ? markerColor + "30" : isCurrent ? (isDarkMode ? "#FFF" : "#000") : "transparent",
-                  color: isCurrent ? (isDarkMode ? "#000" : "#FFF") : "inherit",
-                  border: hasTrips ? `0px solid ${markerColor}` : `1px solid ${isDarkMode ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.03)"}`,
-                  boxShadow: isDarkMode
-                    ? `inset 0 1px 1px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)`
-                    : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
-                  backdropFilter: "blur(15px)",
-                  webkitBackdropFilter: "blur(15px)", 
-                  cursor: hasTrips ? "pointer" : "default",
-                  transition: "all 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
-                  "&:hover": hasTrips ? {
-                    background: isCurrent ? undefined : "rgba(128,128,128,0.1)"
-                  } : {}
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 1,
+                  mb: 1,
                 }}
               >
-                <Typography variant="caption" sx={{ opacity: 0.4, fontSize: "0.58rem", fontWeight: 800 }}>{date.toLocaleString('default', { weekday: 'short' })}</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 950, mt: 0.1, fontSize: "0.85rem" }}>{date.getDate()}</Typography>
-                {hasTrips && !isCurrent && <Box sx={{ position: "absolute", bottom: 5, width: 4, height: 4, borderRadius: "50%", backgroundColor: markerColor }} />}
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography
+                    variant="h5"
+                    sx={{
+                      fontWeight: 900,
+                      letterSpacing: "-0.15px",
+                      color: isDarkMode ? '#f3f3f3' : '#0c0c0c'
+                    }}
+                  >
+                    {viewDate.toLocaleString("default", {
+                      month: "long",
+                      year: "numeric",
+                    })}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      display: "block",
+                      mt: 0.35,
+                      color: secondaryText,
+                      fontWeight: 650,
+                      fontSize: "0.68rem",
+                    }}
+                  >
+                    Plan your trips at a glance
+                  </Typography>
+                </Box>
+
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 0.55,
+                    flexShrink: 0,
+                  }}
+                >
+                  {!isViewingCurrentMonth && (
+                    <Button size="small" onClick={handleResetToday} sx={todayButtonSx}>
+                      Today
+                    </Button>
+                  )}
+
+                  <IconButton
+                    size="small"
+                    onClick={handlePrevMonth}
+                    title="Previous Month"
+                    aria-label="Previous month"
+                    sx={calendarButtonSx}
+                  >
+                    <ChevronLeftIcon sx={{ fontSize: "1.15rem" }} />
+                  </IconButton>
+
+                  <IconButton
+                    size="small"
+                    onClick={handleNextMonth}
+                    title="Next Month"
+                    aria-label="Next month"
+                    sx={calendarButtonSx}
+                  >
+                    <ChevronRightIcon sx={{ fontSize: "1.15rem" }} />
+                  </IconButton>
+                </Box>
               </Box>
-            );
-          })}
-        </Box>
+            </Box>
+
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
+                gap: 0.55,
+                mb: 0.65,
+                px: 0.15,
+                textAlign: "center",
+              }}
+            >
+              {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day) => (
+                <Typography
+                  key={day}
+                  variant="caption"
+                  sx={{
+                    fontSize: "0.66rem",
+                    fontWeight: 900,
+                    color: secondaryText,
+                    letterSpacing: "0.15px",
+                  }}
+                >
+                  {day}
+                </Typography>
+              ))}
+            </Box>
+
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
+                gap: 0.55,
+              }}
+            >
+              {matrixDays.map(({ date, isCurrentMonth: inThisMonth }, index) => {
+                const isCurrent = isSameDay(date, today);
+                const active = getTripForDate(date);
+                const hasTrips = active.length > 0;
+                const markerColor = hasTrips
+                  ? getTripColor(active[0].id)
+                  : "transparent";
+
+                return (
+                  <Tooltip
+                    key={`${date.toISOString()}-${index}`}
+                    title={
+                      hasTrips
+                        ? active
+                            .map((trip) => getTripTitle(trip))
+                            .join(", ")
+                        : ""
+                    }
+                    arrow
+                    disableHoverListener={!hasTrips}
+                  >
+                    <Box
+                      onClick={() => {
+                        if (hasTrips) {
+                          handleTripClick(active[0], markerColor);
+                        } else if (!inThisMonth) {
+                          setViewDate(
+                            new Date(date.getFullYear(), date.getMonth(), 1)
+                          );
+                        }
+                      }}
+                      sx={{
+                        minWidth: 0,
+                        height: { xs: 34, md: 58 },
+                        borderRadius: 8,
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        position: "relative",
+                        overflow: "hidden",
+                        cursor:
+                          hasTrips || !inThisMonth ? "pointer" : "default",
+                        bgcolor: isCurrent
+                          ? isDarkMode
+                            ? "#fff"
+                            : "#000"
+                          : hasTrips
+                          ? `${markerColor}20`
+                          : "#1c1c1c07",
+                        color: isCurrent
+                          ? isDarkMode
+                            ? "#000"
+                            : "#fff"
+                          : !inThisMonth
+                          ? isDarkMode
+                            ? "rgba(255,255,255,0.22)"
+                            : "rgba(0,0,0,0.25)"
+                          : "inherit",
+                        boxShadow: hasTrips && !isCurrent ? 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)' : "none",
+                        border: hasTrips && !isCurrent
+                          ? `0px solid ${markerColor}55`
+                          : isCurrent
+                          ? "1px solid transparent"
+                          : `0px solid ${softBorder}`,
+                        transition:
+                          "transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease",
+                        "&:hover": {
+                          transform: hasTrips || !inThisMonth ? "scale(1.045)" : "none",
+                          bgcolor: isCurrent
+                            ? undefined
+                            : hasTrips
+                            ? `${markerColor}38`
+                            : controlBackground,
+                        },
+                      }}
+                    >
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          position: "relative",
+                          zIndex: 1,
+                          fontWeight: isCurrent ? 950 : inThisMonth ? 750 : 500,
+                          fontSize: "0.78rem",
+                          lineHeight: 1,
+                        }}
+                      >
+                        {date.getDate()}
+                      </Typography>
+
+                      {hasTrips && !isCurrent && (
+                        <Box
+                          sx={{
+                            position: "absolute",
+                            bottom: 4,
+                            width: 4,
+                            height: 4,
+                            borderRadius: "50%",
+                            bgcolor: markerColor,
+                          }}
+                        />
+                      )}
+                    </Box>
+                  </Tooltip>
+                );
+              })}
+            </Box>
+
+            {tripsInMonth.length > 0 ? (
+              <Box
+                sx={{
+                  mt: 2,
+                  pt: 1.5,
+                  borderTop: `1px solid ${softBorder}`,
+                }}
+              >
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    mb: 1,
+                  }}
+                >
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontSize: "0.67rem",
+                      fontWeight: 900,
+                      color: secondaryText,
+                      textTransform: "uppercase",
+                      letterSpacing: "0.65px",
+                    }}
+                  >
+                    Scheduled this month
+                  </Typography>
+
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontSize: "0.64rem",
+                      color: secondaryText,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {tripsInMonth.length} total
+                  </Typography>
+                </Box>
+
+                <Box
+                  sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 0.8,
+                    maxHeight: 220,
+                    overflowY: "auto",
+                    pr: 0.3,
+                    scrollbarWidth: "thin",
+                    "&::-webkit-scrollbar": {
+                      width: 4,
+                    },
+                    "&::-webkit-scrollbar-thumb": {
+                      backgroundColor: isDarkMode
+                        ? "rgba(255,255,255,0.14)"
+                        : "rgba(0,0,0,0.12)",
+                      borderRadius: 99,
+                    },
+                  }}
+                >
+                  {tripsInMonth.map((trip) => {
+                    const tripColor = getTripColor(trip.id);
+                    const tripImage = getTripImage(trip);
+                    const tripTitle = getTripTitle(trip);
+                    const tripDateRange = getTripDateRange(trip);
+                    const tripDuration = getTripDuration(trip);
+
+                    return (
+                      <Box
+                        key={trip.id}
+                        onClick={() => handleTripClick(trip, tripColor)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            handleTripClick(trip, tripColor);
+                          }
+                        }}
+                        sx={{
+                          position: "relative",
+                          minHeight: 86,
+                          overflow: "hidden",
+                          borderRadius: 5,
+                          cursor: "pointer",
+                          isolation: "isolate",
+                          border: "1px solid transparent",
+                          bgcolor: isDarkMode
+                            ? "rgba(255,255,255,0.045)"
+                            : "rgba(0,0,0,0.035)",
+                          transition:
+                            "transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease",
+                          "&:hover": {
+                            border: "1px solid rgba(255,255,255,0.1)",
+                          },
+                          "&:focus-visible": {
+                            outline: `2px solid ${tripColor}`,
+                            outlineOffset: 2,
+                          },
+                        }}
+                      >
+                        {tripImage ? (
+                          <Box
+                            aria-hidden="true"
+                            sx={{
+                              position: "absolute",
+                              inset: 0,
+                              zIndex: -3,
+                              backgroundImage: `url(${JSON.stringify(
+                                tripImage
+                              )})`,
+                              backgroundSize: "cover",
+                              backgroundPosition: "center",
+                              transform: "scale(1.02)",
+                            }}
+                          />
+                        ) : (
+                          <Box
+                            aria-hidden="true"
+                            sx={{
+                              position: "absolute",
+                              inset: 0,
+                              zIndex: -3,
+                              bgcolor: `${tripColor}18`,
+                            }}
+                          />
+                        )}
+
+                        <Box
+                          aria-hidden="true"
+                          sx={{
+                            position: "absolute",
+                            inset: 0,
+                            zIndex: -2,
+                            background: tripImage
+                              ? isDarkMode
+                                ? "rgba(0,0,0,0.36)"
+                                : "rgba(0,0,0,0.42)"
+                              : isDarkMode
+                              ? "rgba(0,0,0,0.08)"
+                              : "rgba(255,255,255,0.04)",
+                          }}
+                        />
+
+                        <Box
+                          sx={{
+                            position: "relative",
+                            zIndex: 3,
+                            minHeight: 86,
+                            p: 1.25,
+                            pl: 1.45,
+                            display: "flex",
+                            flexDirection: "column",
+                            justifyContent: "space-between",
+                            color: tripImage ? "#fff" : "inherit",
+                          }}
+                        >
+                          <Box
+                            sx={{
+                              display: "flex",
+                              alignItems: "flex-start",
+                              justifyContent: "space-between",
+                              gap: 1,
+                            }}
+                          >
+                            <Box sx={{ minWidth: 0 }}>
+                              <Typography
+                                variant="caption"
+                                sx={{
+                                  display: "block",
+                                  fontSize: "0.59rem",
+                                  fontWeight: 150,
+                                  opacity: tripImage ? 0.72 : 0.58,
+                                  textTransform: "uppercase",
+                                  letterSpacing: "0.55px",
+                                  mb: 0.25,
+                                }}
+                              >
+                                Trip
+                              </Typography>
+
+                              <Typography
+                                variant="body2"
+                                sx={{
+                                  fontWeight: 900,
+                                  fontSize: "0.84rem",
+                                  lineHeight: 1.15,
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  display: "-webkit-box",
+                                  WebkitLineClamp: 2,
+                                  WebkitBoxOrient: "vertical",
+                                  color: "#f3f3f3",
+                                }}
+                              >
+                                {tripTitle}
+                              </Typography>
+                            </Box>
+
+                            <Box
+                              sx={{
+                                flexShrink: 0,
+                                px: 0.7,
+                                py: 0.35,
+                                borderRadius: 99,
+                                bgcolor: tripImage
+                                  ? "rgba(255,255,255,0.14)"
+                                  : `${tripColor}18`,
+                                border: `0px solid ${
+                                  tripImage
+                                    ? "rgba(255,255,255,0.18)"
+                                    : `${tripColor}35`
+                                }`,
+                                backdropFilter: "blur(8px)",
+                                WebkitBackdropFilter: "blur(8px)",
+                                boxShadow: 'inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 2px rgba(255, 255, 255, 0.11)',
+                              }}
+                            >
+                              <Typography
+                                variant="caption"
+                                sx={{
+                                  fontSize: "0.6rem",
+                                  fontWeight: 850,
+                                  whiteSpace: "nowrap",
+                                  opacity: 0.9,
+                                }}
+                              >
+                                {tripDuration}
+                              </Typography>
+                            </Box>
+                          </Box>
+
+                          <Box
+                            sx={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 1,
+                              mt: 1,
+                            }}
+                          >
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                fontSize: "0.64rem",
+                                fontWeight: 750,
+                                opacity: tripImage ? 0.78 : 0.58,
+                                whiteSpace: "nowrap",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                              }}
+                            >
+                              {tripDateRange || "Dates not set"}
+                            </Typography>
+
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                fontSize: "0.62rem",
+                                fontWeight: 900,
+                                opacity: tripImage ? 0.8 : 0.58,
+                                flexShrink: 0,
+                              }}
+                            >
+                              Open →
+                            </Typography>
+                          </Box>
+                        </Box>
+                      </Box>
+                    );
+                  })}
+                </Box>
+              </Box>
+            ) : (
+              <Box
+                sx={{
+                  mt: 1.5,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 1.2,
+                }}
+              >
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "baseline",
+                    justifyContent: "space-between",
+                    gap: 1,
+                  }}
+                >
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      color: secondaryText,
+                      fontWeight: 800,
+                      fontSize: "0.7rem",
+                      whiteSpace: "nowrap",
+                      textTransform: "uppercase",
+                      letterSpacing: "0.45px",
+                    }}
+                  >
+                    {tripsInMonth.length === 0
+                      ? "Nothing scheduled"
+                      : `${tripsInMonth.length} ${
+                          tripsInMonth.length === 1 ? "trip" : "trips"
+                        }`}
+                  </Typography>
+                </Box>
+
+                {tripsInMonth.length === 0 && (
+                  <Box
+                    sx={{
+                      position: "relative",
+                      overflow: "hidden",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      textAlign: "center",
+                      minHeight: 185,
+                      px: 2.5,
+                      py: 2.5,
+                      borderRadius: "18px",
+                      background:
+                        mode === "dark"
+                          ? "rgba(255,255,255,0)"
+                          : "rgba(0,0,0,0)",
+                      border: 'none',
+                      backdropFilter: "blur(14px)",
+                      WebkitBackdropFilter: "blur(14px)",
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        width: 46,
+                        height: 46,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        borderRadius: 6,
+                        boxShadow: 'inset 0 1px 4px rgba(255, 255, 255, 0.11), inset 0 -1px 4px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)',
+                        mb: 1.2,
+                        background:
+                          mode === "dark"
+                            ? "rgba(255,255,255,0.05)"
+                            : "rgba(0,0,0,0.045)",
+                        border: "none",
+                        color: "#b4b4b4",
+                      }}
+                    >
+                      <CalendarMonth sx={{ fontSize: 22 }} />
+                    </Box>
+
+                    <Typography
+                      sx={{
+                        fontSize: "0.88rem",
+                        fontWeight: 850,
+                        color: '#f3f3f3',
+                        lineHeight: 1.2,
+                      }}
+                    >
+                      No trips scheduled
+                    </Typography>
+
+                    <Typography
+                      sx={{
+                        mt: 0.5,
+                        maxWidth: 240,
+                        fontSize: "0.7rem",
+                        lineHeight: 1.45,
+                        fontWeight: 500,
+                        color: secondaryText,
+                      }}
+                    >
+                      You don't have any trips planned for this month.
+                    </Typography>
+
+                    <Button
+                      onClick={() => navigate("/trips/create")}
+                      startIcon={
+                        <Add
+                          sx={{
+                            fontSize: "18px !important",
+                          }}
+                        />
+                      }
+                      sx={{
+                        mt: 1.6,
+                        minHeight: 34,
+                        px: 1.8,
+                        borderRadius: 8,
+                        textTransform: "none",
+                        fontSize: "0.72rem",
+                        fontWeight: 800,
+                        color: "#fff",
+                        background:
+                          mode === "dark"
+                            ? "#ffffff11"
+                            : "#111",
+                        boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)',
+                        transition:
+                          "transform 180ms ease, opacity 180ms ease",
+                        "&:hover": {
+                          background:
+                            mode === "dark"
+                              ? "#ffffff22"
+                              : "#111",
+                          opacity: 0.88,
+                          transform: "translateY(-1px)",
+                        },
+                        "&:active": {
+                          transform: "scale(0.97)",
+                        },
+                      }}
+                    >
+                      Create new trip
+                    </Button>
+                  </Box>
+                )}
+              </Box>
+            )}
+          </Box>
+        ) : (
+          <Box sx={{ minWidth: 0 }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 1,
+                px: 1.5,
+                mb: 1.1,
+              }}
+            >
+              <Box
+                sx={{
+                  minWidth: 0,
+                  display: "flex",
+                  alignItems: "baseline",
+                  gap: 0.8,
+                }}
+              >
+                <Typography
+                  variant="subtitle2"
+                  sx={{
+                    fontWeight: 900,
+                    fontSize: "0.92rem",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {viewDate.toLocaleString("default", {
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </Typography>
+
+                {tripsInMonth.length > 0 && (
+                  <Chip
+                    size="small"
+                    label={`${tripsInMonth.length} trip${
+                      tripsInMonth.length > 1 ? "s" : ""
+                    }`}
+                    sx={{
+                      height: 19,
+                      fontSize: "0.61rem",
+                      fontWeight: 850,
+                      bgcolor: controlBackground,
+                      border: `1px solid ${softBorder}`,
+                    }}
+                  />
+                )}
+              </Box>
+
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 0.35,
+                  flexShrink: 0,
+                }}
+              >
+                {!isViewingCurrentMonth && (
+                  <Button size="small" onClick={handleResetToday} sx={todayButtonSx}>
+                    Today
+                  </Button>
+                )}
+
+                <IconButton
+                  size="small"
+                  onClick={handlePrevMonth}
+                  aria-label="Previous month"
+                  sx={{ ...calendarButtonSx, width: 29, height: 29 }}
+                >
+                  <ChevronLeftIcon sx={{ fontSize: "1.05rem" }} />
+                </IconButton>
+
+                <IconButton
+                  size="small"
+                  onClick={handleNextMonth}
+                  aria-label="Next month"
+                  sx={{ ...calendarButtonSx, width: 29, height: 29 }}
+                >
+                  <ChevronRightIcon sx={{ fontSize: "1.05rem" }} />
+                </IconButton>
+              </Box>
+            </Box>
+
+            <Box
+              ref={scrollContainerRef}
+              sx={{
+                display: "flex",
+                overflowX: "auto",
+                overflowY: "hidden",
+                px: 1.5,
+                gap: 1,
+                overscrollBehaviorX: "contain",
+                WebkitOverflowScrolling: "touch",
+                touchAction: "pan-x",
+                scrollbarWidth: "none",
+                "&::-webkit-scrollbar": {
+                  display: "none",
+                },
+              }}
+            >
+              {monthDaysList.map((date, index) => {
+                const isCurrent = isSameDay(date, today);
+                const active = getTripForDate(date);
+                const hasTrips = active.length > 0;
+                const markerColor = hasTrips
+                  ? getTripColor(active[0].id)
+                  : "transparent";
+
+                return (
+                  <Box
+                    key={`${date.toISOString()}-${index}`}
+                    id={isCurrent ? "cal-day-today" : undefined}
+                    onClick={() => {
+                      if (hasTrips) {
+                        handleTripClick(active[0], markerColor);
+                      }
+                    }}
+                    sx={{
+                      flex: "0 0 auto",
+                      minWidth: 48,
+                      width: 48,
+                      height: 64,
+                      borderRadius: 8,
+                      backdropFilter: "blur(8px)",
+                      WebkitBackdropFilter: "blur(8px)",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      position: "relative",
+                      overflow: "hidden",
+                      bgcolor: hasTrips
+                        ? `${markerColor}28`
+                        : isCurrent
+                        ? isDarkMode
+                          ? "#fff"
+                          : "#000"
+                        : controlBackground,
+                      boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)',
+                      color: isCurrent
+                        ? isDarkMode
+                          ? "#000"
+                          : "#fff"
+                        : "inherit",
+                      border: hasTrips
+                        ? `0px solid ${markerColor}45`
+                        : `0px solid ${softBorder}`,
+                      cursor: hasTrips ? "pointer" : "default",
+                      transition:
+                        "transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease",
+                      "&:hover": hasTrips
+                        ? {
+                            transform: "translateY(-2px)",
+                            bgcolor: `${markerColor}38`,
+                          }
+                        : {},
+                    }}
+                  >
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        opacity: isCurrent ? 0.7 : 0.48,
+                        fontSize: "0.57rem",
+                        fontWeight: 850,
+                        lineHeight: 1,
+                      }}
+                    >
+                      {date.toLocaleString("default", { weekday: "short" })}
+                    </Typography>
+
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        fontWeight: 950,
+                        mt: 0.35,
+                        fontSize: "0.88rem",
+                        lineHeight: 1,
+                        color: isCurrent ? (isDarkMode ? "#000" : "#fff") : "inherit",
+                      }}
+                    >
+                      {date.getDate()}
+                    </Typography>
+
+                    {hasTrips && !isCurrent && (
+                      <Box
+                        sx={{
+                          position: "absolute",
+                          bottom: 6,
+                          width: 4,
+                          height: 4,
+                          borderRadius: "50%",
+                          bgcolor: markerColor,
+                        }}
+                      />
+                    )}
+                  </Box>
+                );
+              })}
+            </Box>
+          </Box>
+        )}
       </Box>
     );
   });
+
   HorizontalInfiniteCalendar.displayName = "HorizontalInfiniteCalendar";
 
   const isSelectedTripPinned = useMemo(() => {
     return selectedTrip ? pinnedTripIds.includes(selectedTrip.id) : false;
   }, [selectedTrip, pinnedTripIds]);
 
+  const renderFilterButton = () => {
+    const activeFiltersCount = [filterPlace, filterStartDate, filterEndDate].filter(Boolean).length;
+
+    return (
+      <IconButton
+        onClick={(e) => {
+          if (isDesktop) {
+            setFilterAnchorEl(e.currentTarget);
+          } else {
+            setFilterOpen(true);
+          }
+        }}
+        sx={{
+          height: 44,
+          width: 44,
+          borderRadius: 8,
+          border: 0,
+          boxShadow: mode === "dark" 
+            ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` 
+            : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
+          backgroundColor: activeFiltersCount > 0 
+            ? (isDarkMode ? "#FFF" : "#000") 
+            : (mode === "dark" ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.1)"),
+          color: activeFiltersCount > 0 
+            ? (isDarkMode ? "#000" : "#FFF") 
+            : "inherit",
+          transition: "all 0.3s ease",
+          "&:hover": { 
+            backgroundColor: activeFiltersCount > 0 
+              ? (isDarkMode ? "rgba(255,255,255,0.85)" : "rgba(0,0,0,0.85)") 
+              : "rgba(128,128,128,0.08)" 
+          }
+        }}
+      >
+        <Badge 
+          badgeContent={activeFiltersCount} 
+          color={isDarkMode ? "error" : "primary"}
+          sx={{
+            "& .MuiBadge-badge": {
+              right: -2,
+              top: -2,
+              fontSize: "0.65rem",
+              height: 16,
+              minWidth: 16,
+              backgroundColor: activeFiltersCount > 0 
+                ? (isDarkMode ? tokens.accent.green : tokens.accent.blue) 
+                : undefined,
+              color: activeFiltersCount > 0 ? "#000" : undefined
+            }
+          }}
+        >
+          <FilterList sx={{ fontSize: 20 }} />
+        </Badge>
+      </IconButton>
+    );
+  };
+
   return (
     <ThemeProvider theme={theme}>
-      <Box sx={{ minHeight: "100vh", mt: 5, color: isDarkMode ? "#FFF" : "#000", pb: 12, position: "relative" }}>
-        <AmbientLiquidGrain />
-        <Container sx={{ px: 0 }}>
-          <Box display="flex" justifyContent="space-between" alignItems="center" mb={-3} sx={{ p: 1.1, px: 3}}>
-            <Box zIndex={112}>
+      <Box sx={{ minHeight: "100vh", mt: isDesktop ? 5 : 5, color: isDarkMode ? "#FFF" : "#000", pb: isDesktop ? 0 : 12, position: "relative" }}>
+        <Container sx={{ px: 0, maxWidth: isDesktop ? "1440px !important" : undefined }}>
+          <Box display="flex" justifyContent="space-between" alignItems="center" mb={isDesktop ? 0 : -3} sx={{ p: 1.1, px: isDesktop ? 6 : 3 }}>
+            <Box zIndex={112}>  
               <Typography variant="h4" sx={{ fontWeight: 950, letterSpacing: "-1.8px", mt: 0.2 }}>Where next?</Typography>
             </Box>
-            <Box zIndex={112}>
-              <Notifications/>
+            <Box zIndex={112} sx={{ display: isDesktop ? "none" : "flex" }}>
+              <Notifications />
             </Box>
           </Box>
           
-          <Box sx={{ 
-            position: 'sticky', 
-            top: 0, 
-            left: 0,
-            zIndex: 100, 
-            mb: 1, 
-            pb: 1.5,
-            pt: 5,
-            '&::before': {
-              content: '""',
-              position: 'absolute',
-              inset: 0,
-              zIndex: -1,
-              backdropFilter: 'blur(20px) saturate(210%)',
-              WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 60%, rgba(0,0,0,0) 100%)',
-              maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 60%, rgba(0,0,0,0) 100%)',
-            }
-          }}>
-            <Box sx={{ px: 3, mb: 2, display: "flex", gap: 1.5, alignItems: "center" }}>
-              <TextField
-                placeholder="Search trips by name or destination..."
-                variant="outlined"
-                size="small"
-                fullWidth
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                InputProps={{ startAdornment: (<InputAdornment position="start"><Search sx={{ color: mode === "dark" ? "rgba(255, 255, 255, 0.5)" : "rgba(0, 0, 0, 0.4)", mr: 1, fontSize: "1.25rem" }} /></InputAdornment>) }}
+          {isDesktop ? (
+            <Box sx={{ display: "flex", gap: 3.5, px: 3, pt: 0, alignItems: "flex-start" }}>
+              <Box
                 sx={{
-                  width: "100%",
-                  "& .MuiOutlinedInput-root": {
-                    color: mode === "dark" ? "#fff" : "#111", borderRadius: 8, height: 44, backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", backgroundColor: mode === "dark" ? "rgba(0, 0, 0, 0.2)" : "rgba(255, 255, 255, 0.2)",
-                    boxShadow: mode === "dark" ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
-                    border: "0px solid", borderColor: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)", transition: "all 0.2s ease-in-out", "& fieldset": { border: "none" },
-                    "&:hover": { backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.05)", borderColor: mode === "dark" ? "rgba(255, 255, 255, 0.18)" : "rgba(0, 0, 0, 0.12)" },
-                    "&.Mui-focused": { backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.04)" : "rgba(255, 255, 255, 0.8)", borderColor: mode === "dark" ? "rgba(255, 255, 255, 0)" : "primary.main", boxShadow: mode === "dark" ? `0 0 0 3px rgba(255, 255, 255, 0.05)` : `0 0 0 3px rgba(25, 118, 210, 0.15)` }
-                  },
-                  "& .MuiOutlinedInput-input": { py: 1.2, fontSize: "0.9rem", color: mode === "dark" ? "rgba(255, 255, 255, 0.9)" : "rgba(0, 0, 0, 0.85)", "&::placeholder": { color: mode === "dark" ? "rgba(255, 255, 255, 0.4)" : "rgba(0, 0, 0, 0.4)", opacity: 1 } }
+                  width: 320,
+                  flexShrink: 0,
+                  position: "sticky",
+                  top: 24,
+                  borderRadius: "24px",
+                  p: 2.5,
+                  backgroundColor: isDarkMode ? "rgba(18, 18, 18, 0)" : "rgba(255, 255, 255, 0)",
+                  border: 'none',
+                  boxShadow: 'none',
                 }}
-              />
-              {(() => {
-                const activeFiltersCount = [filterPlace, filterStartDate, filterEndDate].filter(Boolean).length;
-
-                return (
-                  <IconButton
-                    onClick={() => setFilterOpen(true)}
+              >
+                <Box sx={{ mb: 2, display: "flex", gap: 1.5, alignItems: "center" }}>
+                  <TextField
+                    placeholder="Search your trips..."
+                    variant="outlined"
+                    size="small"
+                    fullWidth
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    InputProps={{ startAdornment: (<InputAdornment position="start"><Search sx={{ color: mode === "dark" ? "rgba(255, 255, 255, 0.5)" : "rgba(0, 0, 0, 0.4)", mr: 1, fontSize: "1.25rem" }} /></InputAdornment>) }}
                     sx={{
-                      height: 44,
-                      width: 44,
+                      width: "100%",
+                      "& .MuiOutlinedInput-root": {
+                        color: mode === "dark" ? "#fff" : "#111", borderRadius: 8, height: 44, backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.04)",
+                        boxShadow: mode === "dark" ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
+                        border: "0px solid", borderColor: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)", transition: "all 0.2s ease-in-out", "& fieldset": { border: "none" },
+                        "&:hover": { backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.05)" },
+                        "&.Mui-focused": { backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.04)" : "rgba(255, 255, 255, 0.8)" }
+                      },
+                      "& .MuiOutlinedInput-input": { py: 1.2, fontSize: "0.9rem" }
+                    }}
+                  />
+                  {renderFilterButton()}
+                </Box>
+
+                <HorizontalInfiniteCalendar trips={filteredTrips} isDesktopColumn={true} />
+              </Box>
+
+              <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1.5, pt: 0 }}>
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 2,
+                    mb: 3,
+                    flexWrap: "wrap",
+                    position: "sticky",
+                    top: 40,
+                    zIndex: 110,
+                  }}
+                >
+                  <Tabs
+                    value={currentTab}
+                    onChange={(_, v) => setCurrentTab(v)}
+                    variant="scrollable"
+                    scrollButtons={false}
+                    sx={{
+                      minHeight: 34,
+                      height: 34,
+                      backgroundColor: isDarkMode ? "rgba(20, 20, 20, 0.65)" : "rgba(255, 255, 255, 0.45)",
                       borderRadius: 8,
-                      border: 0,
-                      boxShadow: mode === "dark" 
-                        ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` 
-                        : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
-                      backgroundColor: activeFiltersCount > 0 
-                        ? (isDarkMode ? "#FFF" : "#000") 
-                        : (mode === "dark" ? "rgba(0, 0, 0, 0.2)" : "rgba(255, 255, 255, 0.2)"),
-                      color: activeFiltersCount > 0 
-                        ? (isDarkMode ? "#000" : "#FFF") 
-                        : "inherit",
-                      transition: "all 0.3s ease",
-                      "&:hover": { 
-                        backgroundColor: activeFiltersCount > 0 
-                          ? (isDarkMode ? "rgba(255,255,255,0.85)" : "rgba(0,0,0,0.85)") 
-                          : "rgba(128,128,128,0.08)" 
-                      }
+                      backdropFilter: "blur(10px)",
+                      border: `0px solid ${isDarkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)"}`,
+                      p: "4px",
+                      "& .MuiTabs-indicator": {
+                        height: "100%",
+                        borderRadius: 8,
+                        backgroundColor: isDarkMode ? "#ffffff" : "#111111",
+                        transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important",
+                      },
+                      "& .MuiTabs-flexContainer": { height: "100%" }
                     }}
                   >
-                    <Badge 
-                      badgeContent={activeFiltersCount} 
-                      color={isDarkMode ? "error" : "primary"}
-                      sx={{
-                        "& .MuiBadge-badge": {
-                          right: -2,
-                          top: -2,
-                          fontSize: "0.65rem",
-                          height: 16,
-                          minWidth: 16,
-                          backgroundColor: activeFiltersCount > 0 
-                            ? (isDarkMode ? tokens.accent.green : tokens.accent.blue) 
-                            : undefined,
-                          color: activeFiltersCount > 0 ? "#000" : undefined
-                        }
-                      }}
-                    >
-                      <FilterList sx={{ fontSize: 20 }} />
-                    </Badge>
-                  </IconButton>
-                );
-              })()}
-            </Box>
+                    {['All', 'Upcoming', 'Ongoing', 'Past'].map((lbl, idx) => (
+                      <Tab
+                        label={lbl}
+                        key={idx}
+                        disableRipple
+                        sx={{
+                          textTransform: "none",
+                          fontWeight: 700,
+                          fontSize: "0.78rem",
+                          letterSpacing: "0.01em",
+                          minHeight: "100%",
+                          height: "100%",
+                          zIndex: 1,
+                          minWidth: "auto",
+                          px: 2.2,
+                          color: isDarkMode ? "rgba(255, 255, 255, 0.6)" : "rgba(0, 0, 0, 0.6)",
+                          "&.Mui-selected": {
+                            color: isDarkMode ? "#000000" : "#ffffff",
+                          },
+                        }}
+                      />
+                    ))}
+                  </Tabs>
 
-            <HorizontalInfiniteCalendar trips={filteredTrips} />
-          </Box>
-
-          <Box sx={{ width: "100%", px: 2.3, mb: 7, boxSizing: "border-box" }}>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              {allTabsData[currentTab] && allTabsData[currentTab].length > 0 ? (
-                allTabsData[currentTab].map(renderTripCard)
-              ) : (
-                <Box id="empty-state-frame" sx={{ textAlign: "center", py: 8, borderRadius: "24px", border: `2px dashed ${isDarkMode ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.04)"}` }}>
-                  <Typography variant="h3" sx={{ mb: 1 }}>🗺️</Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 800 }}>No tracking data instances found in this timeline spectrum.</Typography>
+                  <Button
+                    variant="contained"
+                    onClick={() => navigate("/trips/create")}
+                    startIcon={<Add sx={{ fontSize: 18 }} />}
+                    sx={{
+                      height: 44,
+                      borderRadius: 8,
+                      px: 2.5,
+                      fontWeight: 700,
+                      fontSize: "0.85rem",
+                      textTransform: "none",
+                      backgroundColor: isDarkMode ? "#ffffff" : "#000000",
+                      color: isDarkMode ? "#313131" : "#ffffff",
+                      boxShadow: isDarkMode ? 'inset 0 1px 10px rgba(1, 1, 1, 0.64), 0 1px 4px rgba(0,0,0,0.1)' : 'inset 0 1px 4px rgba(255, 255, 255, 0.11), 0 1px 4px rgba(0,0,0,0.1)',
+                      "&:hover": {
+                        backgroundColor: isDarkMode ? "rgba(255,255,255,0.85)" : "rgba(0,0,0,0.85)",
+                        transform: "translateY(-1px)",
+                      },
+                      transition: "all 0.2s ease",
+                    }}
+                  >
+                    New Trip
+                  </Button>
                 </Box>
-              )}
+
+                {/* Cards Section with Desktop Scroll Mask Gradient */}
+                <Box
+                  sx={{
+                    width: "100%",
+                    px: 2.3,
+                    mb: 7,
+                    boxSizing: "border-box",
+                    maxHeight: "calc(100vh - 80px)",
+                    position: "relative",
+                    transition: "mask-image 0.3s ease, -webkit-mask-image 0.3s ease",
+                  }}
+                >
+                  <Box
+                    sx={{
+                      display: "grid",
+                      gridTemplateColumns: {
+                        xs: "1fr",
+                        sm: "1fr",
+                        md: "repeat(2, minmax(0, 1fr))",
+                      },
+                      gap: {
+                        xs: 2,
+                        sm: 2.5,
+                        md: 3,
+                      },
+                      width: "100%",
+                      alignItems: "stretch",
+                      pt: 1,
+                    }}
+                  >
+                    {allTabsData[currentTab] &&
+                    allTabsData[currentTab].length > 0 ? (
+                      allTabsData[currentTab].map((trip) => (
+                        <Box
+                          key={trip.id}
+                          sx={{
+                            width: "100%",
+                            minWidth: 0,
+                          }}
+                        >
+                          {renderTripCard(trip)}
+                        </Box>
+                      ))
+                    ) : (
+                      <Box
+                        id="empty-state-frame"
+                        sx={{
+                          gridColumn: "1 / -1",
+                          textAlign: "center",
+                          py: 8,
+                          borderRadius: "24px",
+                          border: `2px dashed ${
+                            isDarkMode
+                              ? "rgba(255,255,255,0.04)"
+                              : "rgba(0,0,0,0.04)"
+                          }`,
+                        }}
+                      >
+                        <Typography
+                          variant="h3"
+                          sx={{ mb: 1 }}
+                        >
+                          🗺️
+                        </Typography>
+
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{ fontWeight: 800 }}
+                        >
+                          No tracking data instances found in this timeline spectrum.
+                        </Typography>
+                      </Box>
+                    )}
+                  </Box>
+                </Box>
+              </Box>
             </Box>
-          </Box>
+          ) : (
+            <>
+              <Box sx={{ 
+                position: 'sticky', 
+                top: 0, 
+                left: 0,
+                zIndex: 100, 
+                mb: 1, 
+                pb: 1.5,
+                pt: 5,
+                '&::before': {
+                  content: '""',
+                  position: 'absolute',
+                  inset: 0,
+                  zIndex: -1,
+                  backdropFilter: 'blur(20px) saturate(100%)',
+                  WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 60%, rgba(0,0,0,0) 100%)',
+                  maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 60%, rgba(0,0,0,0) 100%)',
+                }
+              }}>
+                <Box sx={{ px: 3, mb: 2, display: "flex", gap: 1.5, alignItems: "center" }}>
+                  <TextField
+                    placeholder="Search your trips..."
+                    variant="outlined"
+                    size="small"
+                    fullWidth
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    InputProps={{ startAdornment: (<InputAdornment position="start"><Search sx={{ color: mode === "dark" ? "rgba(255, 255, 255, 0.5)" : "rgba(0, 0, 0, 0.4)", mr: 1, fontSize: "1.25rem" }} /></InputAdornment>) }}
+                    sx={{
+                      width: "100%",
+                      "& .MuiOutlinedInput-root": {
+                        color: mode === "dark" ? "#fff" : "#111", borderRadius: 8, height: 44, backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.04)",
+                        boxShadow: mode === "dark" ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`,
+                        border: "0px solid", borderColor: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)", transition: "all 0.2s ease-in-out", "& fieldset": { border: "none" },
+                        "&:hover": { backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.05)", borderColor: mode === "dark" ? "rgba(255, 255, 255, 0.18)" : "rgba(0, 0, 0, 0.12)" },
+                        "&.Mui-focused": { backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.04)" : "rgba(255, 255, 255, 0.8)", borderColor: mode === "dark" ? "rgba(255, 255, 255, 0)" : "primary.main", boxShadow: mode === "dark" ? `0 0 0 3px rgba(255, 255, 255, 0.05)` : `0 0 0 3px rgba(25, 118, 210, 0.15)` }
+                      },
+                      "& .MuiOutlinedInput-input": { py: 1.2, fontSize: "0.9rem", color: mode === "dark" ? "rgba(255, 255, 255, 0.9)" : "rgba(0, 0, 0, 0.85)", "&::placeholder": { color: mode === "dark" ? "rgba(255, 255, 255, 0.4)" : "rgba(0, 0, 0, 0.4)", opacity: 1 } }
+                    }}
+                  />
+                  {renderFilterButton()}
+                </Box>
+
+                <HorizontalInfiniteCalendar trips={filteredTrips} />
+              </Box>
+
+              <Box sx={{ width: "100%", px: 2.3, mb: 7, boxSizing: "border-box" }}>
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  {allTabsData[currentTab] && allTabsData[currentTab].length > 0 ? (
+                    allTabsData[currentTab].map(renderTripCard)
+                  ) : (
+                    <Box id="empty-state-frame" sx={{ textAlign: "center", py: 8, borderRadius: "24px", border: `2px dashed ${isDarkMode ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.04)"}` }}>
+                      <Typography variant="h3" sx={{ mb: 1 }}>🗺️</Typography>
+                      <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 800 }}>No tracking data instances found in this timeline spectrum.</Typography>
+                    </Box>
+                  )}
+                </Box>
+              </Box>
+            </>
+          )}
         </Container>
 
+        {/* Desktop Trip Options Menu Dropdown */}
+        {isDesktop && (
+          <Menu
+            anchorEl={desktopMenuAnchorEl}
+            open={Boolean(desktopMenuAnchorEl)}
+            onClose={() => { setDesktopMenuAnchorEl(null); setSelectedTrip(null); }}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+            PaperProps={{
+              sx: {
+                width: 150,
+                borderRadius: 6,
+                p: 0.8,
+                py: 0,
+                background: isDarkMode ? "rgba(0, 0, 0, 0.2)" : "rgba(255, 255, 255, 0.51)",
+                backdropFilter: "blur(20px) saturate(180%)",
+                WebkitBackdropFilter: "blur(20px) saturate(180%)",
+                border: `0px solid ${isDarkMode ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.08)"}`,
+                boxShadow: isDarkMode ? 'inset 0 1px 4px rgba(255, 255, 255, 0.11), 0 1px 4px rgba(0,0,0,0.1)' : "0 15px 35px rgba(0,0,0,0.1)",
+                "& .MuiMenuItem-root": {
+                  borderRadius: '10px',
+                  my: 0.5,
+                  py: 0.7,
+                  px: 1.5,
+                  fontWeight: 600,
+                  fontSize: '0.88rem',
+                }
+              }
+            }}
+          >
+            {selectedTrip && (
+              <>
+                <MenuItem onClick={() => { 
+                  navigate(`/trips/${selectedTrip.id}`); 
+                  setDesktopMenuAnchorEl(null); 
+                  setSelectedTrip(null); 
+                }}>
+                  <ListItemIcon><OpenInNew fontSize="small" /></ListItemIcon>
+                  Open
+                </MenuItem>
+
+                <MenuItem onClick={() => { 
+                  setShareDrawerOpen(true); 
+                  fetchFriendsNetwork(); 
+                  setDesktopMenuAnchorEl(null); 
+                }}>
+                  <ListItemIcon><Share fontSize="small" /></ListItemIcon>
+                  Share Network Matrix
+                </MenuItem>
+
+                <MenuItem onClick={() => { 
+                  setChatShareDialogOpen(true); 
+                  setDesktopMenuAnchorEl(null); 
+                }}>
+                  <ListItemIcon><ChatBubbleOutline fontSize="small" /></ListItemIcon>
+                  Share to Chats & Groups
+                </MenuItem>
+
+                <MenuItem onClick={() => { 
+                  exportToICS(selectedTrip); 
+                  setDesktopMenuAnchorEl(null); 
+                  setSelectedTrip(null); 
+                }}>
+                  <ListItemIcon><CalendarToday fontSize="small" /></ListItemIcon>
+                  Calendar
+                </MenuItem>
+
+                <MenuItem onClick={() => { 
+                  const tTitle = selectedTrip.name || selectedTrip.destination || "Trip";
+                  navigate(`/notes/new/workspace?tripId=${selectedTrip.id}&tripTitle=${encodeURIComponent(tTitle)}&autoImport=all`); 
+                  setDesktopMenuAnchorEl(null); 
+                  setSelectedTrip(null); 
+                }}>
+                  <ListItemIcon><StickyNote2OutlinedIcon fontSize="small" /></ListItemIcon>
+                  Trip Notes & Docs
+                </MenuItem>
+
+                <MenuItem onClick={() => {
+                  if (!selectedTrip || !user) return;
+                  setPinnedTripIds(prev => {
+                    const isPinned = prev.includes(selectedTrip.id);
+                    const updated = isPinned 
+                      ? prev.filter(id => id !== selectedTrip.id) 
+                      : [...prev, selectedTrip.id];
+                    localStorage.setItem(`bunkmate.pinnedTrips.${user.uid}`, JSON.stringify(updated));
+                    return updated;
+                  });
+                  setDesktopMenuAnchorEl(null);
+                  setSelectedTrip(null);
+                }}>
+                  <ListItemIcon><PushPin fontSize="small" /></ListItemIcon>
+                  {isSelectedTripPinned ? "Unpin" : "Pin"}
+                </MenuItem>
+
+                <MenuItem 
+                  onClick={() => { 
+                    setDeleteDialogOpen(true); 
+                    setDesktopMenuAnchorEl(null); 
+                  }}
+                  sx={{ color: '#f87171', '&:hover': { backgroundColor: 'rgba(248, 113, 113, 0.08)' } }}
+                >
+                  <ListItemIcon sx={{ color: '#f87171' }}><DeleteOutline fontSize="small" /></ListItemIcon>
+                  Delete
+                </MenuItem>
+              </>
+            )}
+          </Menu>
+        )}
+
+        {/* Desktop Dropdown for Filters */}
+        {isDesktop && (
+          <Popover
+            open={Boolean(filterAnchorEl)}
+            anchorEl={filterAnchorEl}
+            onClose={() => setFilterAnchorEl(null)}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+            PaperProps={{
+              sx: {
+                width: 280,
+                borderRadius: 8,
+                p: 3,
+                mt: 1.5,
+                background: isDarkMode ? "rgba(255, 255, 255, 0.02)" : "rgba(255, 255, 255, 0.75)",
+                backdropFilter: "blur(25px) saturate(180%)",
+                WebkitBackdropFilter: "blur(25px) saturate(180%)",
+                border: `0px solid ${isDarkMode ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.08)"}`,
+                boxShadow: isDarkMode ? 'inset 0 1px 4px rgba(255, 255, 255, 0.11), 0 1px 4px rgba(0,0,0,0.1)' : "0 15px 35px rgba(0,0,0,0.1)",
+              }
+            }}
+          >
+            <Box display="flex" justifyContent="space-between" alignItems="center" mb={2.5}>
+              <Typography variant="h6" fontWeight={600} sx={{ letterSpacing: "-0.5px" }}>
+                Filter/Sort
+              </Typography>
+              <IconButton size="medium" sx={{ background: isDarkMode ? '#f1f1f111' : "#0c0c0c07" }} onClick={() => setFilterAnchorEl(null)}>
+                <CloseOutlinedIcon fontSize="medium" />
+              </IconButton>
+            </Box>
+
+<Stack spacing={2.5}>
+  {/* Filter by location */}
+  <TextField
+    label="Filter by Location / Place"
+    placeholder="e.g. Jaipur, Goa, Manali"
+    fullWidth
+    size="small"
+    value={filterPlace}
+    onChange={(e) => setFilterPlace(e.target.value)}
+    InputProps={{
+      sx: {
+        borderRadius: "16px",
+        backgroundColor: isDarkMode
+          ? "rgba(255,255,255,0.035)"
+          : "rgba(0,0,0,0.025)",
+        backdropFilter: "blur(12px)",
+        WebkitBackdropFilter: "blur(12px)",
+
+        "& input": {
+          py: 1.35,
+        },
+
+        "&:hover": {
+          backgroundColor: isDarkMode
+            ? "rgba(255,255,255,0.055)"
+            : "rgba(0,0,0,0.04)",
+        },
+
+        "&.Mui-focused": {
+          backgroundColor: isDarkMode
+            ? "rgba(255,255,255,0.06)"
+            : "#fff",
+        },
+      },
+    }}
+    InputLabelProps={{
+      sx: {
+      },
+    }}
+  />
+
+  {/* Date range */}
+  <Stack
+    direction={{
+      xs: "column",
+      sm: "row",
+    }}
+    spacing={1.5}
+  >
+    <TextField
+      label="Start Date"
+      type="date"
+      size="small"
+      fullWidth
+      value={filterStartDate}
+      onChange={(e) => setFilterStartDate(e.target.value)}
+      InputLabelProps={{
+        shrink: true,
+      }}
+      InputProps={{
+        sx: {
+          borderRadius: "16px",
+          backgroundColor: isDarkMode
+            ? "rgba(255,255,255,0.035)"
+            : "rgba(0,0,0,0.025)",
+          backdropFilter: "blur(12px)",
+          WebkitBackdropFilter: "blur(12px)",
+
+          "& input": {
+            py: 1.35,
+          },
+
+          "&:hover": {
+            backgroundColor: isDarkMode
+              ? "rgba(255,255,255,0.055)"
+              : "rgba(0,0,0,0.04)",
+          },
+        },
+      }}
+    />
+
+    <TextField
+      label="End Date"
+      type="date"
+      size="small"
+      fullWidth
+      value={filterEndDate}
+      onChange={(e) => setFilterEndDate(e.target.value)}
+      InputLabelProps={{
+        shrink: true,
+      }}
+      InputProps={{
+        sx: {
+          borderRadius: "16px",
+          backgroundColor: isDarkMode
+            ? "rgba(255,255,255,0.035)"
+            : "rgba(0,0,0,0.025)",
+          backdropFilter: "blur(12px)",
+          WebkitBackdropFilter: "blur(12px)",
+
+          "& input": {
+            py: 1.35,
+          },
+
+          "&:hover": {
+            backgroundColor: isDarkMode
+              ? "rgba(255,255,255,0.055)"
+              : "rgba(0,0,0,0.04)",
+          },
+        },
+      }}
+    />
+  </Stack>
+
+  {/* Active filter indicator */}
+  {(filterPlace || filterStartDate || filterEndDate) && (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 1,
+        px: 1.5,
+        py: 1,
+        borderRadius: "14px",
+        backgroundColor: isDarkMode
+          ? "rgba(255,255,255,0.045)"
+          : "rgba(0,0,0,0.035)",
+        border: `1px solid ${
+          isDarkMode
+            ? "rgba(255,255,255,0.07)"
+            : "rgba(0,0,0,0.06)"
+        }`,
+      }}
+    >
+      <Box
+        sx={{
+          width: 7,
+          height: 7,
+          borderRadius: "50%",
+          backgroundColor: isDarkMode ? "#fff" : "#111",
+          flexShrink: 0,
+        }}
+      />
+
+      <Typography
+        variant="caption"
+        sx={{
+          color: "text.secondary",
+          fontSize: "0.72rem",
+        }}
+      >
+        Filters are currently active
+      </Typography>
+    </Box>
+  )}
+
+  {/* Actions */}
+  <Stack
+    direction="row"
+    spacing={1.25}
+    pt={0.5}
+  >
+    <Button
+      fullWidth
+      variant="outlined"
+      onClick={() => {
+        setFilterPlace("");
+        setFilterStartDate("");
+        setFilterEndDate("");
+        setSearchQuery("");
+      }}
+      sx={{
+        minHeight: 46,
+        textTransform: "none",
+        borderRadius: 8,
+        fontSize: "0.9rem",
+        borderColor: isDarkMode
+          ? "rgba(255,255,255,0)"
+          : "rgba(0,0,0,0.12)",
+        color: "text.primary",
+        boxShadow: 'inset 0 1px 4px rgba(255, 255, 255, 0.11), 0 1px 4px rgba(0,0,0,0)',
+        backgroundColor: isDarkMode
+          ? "rgba(255,255,255,0.025)"
+          : "rgba(0,0,0,0.015)",
+        transition: "all 0.2s ease",
+
+        "&:hover": {
+          borderColor: isDarkMode
+            ? "rgba(255,255,255,0.25)"
+            : "rgba(0,0,0,0.22)",
+          backgroundColor: isDarkMode
+            ? "rgba(255,255,255,0.06)"
+            : "rgba(0,0,0,0.04)",
+        },
+      }}
+    >
+      Clear
+    </Button>
+
+    <Button
+      fullWidth
+      variant="contained"
+      onClick={() => setFilterAnchorEl(null)}
+      sx={{
+        minHeight: 46,
+        textTransform: "none",
+        borderRadius: 8,
+        fontSize: "0.9rem",
+
+        backgroundColor: isDarkMode ? "#fff" : "#111",
+        color: isDarkMode ? "#000" : "#fff",
+
+        boxShadow: "none",
+
+        "&:hover": {
+          backgroundColor: isDarkMode
+            ? "rgba(255,255,255,0.88)"
+            : "#292929",
+          boxShadow: "none",
+          transform: "translateY(-1px)",
+        },
+
+        "&:active": {
+          transform: "translateY(0)",
+        },
+      }}
+    >
+      Apply Filters
+    </Button>
+  </Stack>
+</Stack>
+          </Popover>
+        )}
+
         <AnimatePresence>
-          {actionMode && selectedTrip && (
+          {actionMode && selectedTrip && !isDesktop && (
             <>
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.25, ease: "easeInOut" }}
+                transition={{ duration: 0.22, ease: "easeInOut" }}
                 style={{
                   position: "fixed",
                   inset: 0,
@@ -1041,7 +3079,7 @@ export default function Trips() {
                       mb: 2,
                       overflow: "hidden",
                       position: "relative",
-                      backgroundImage: `url(${selectedTrip.iconURL})`,
+                      backgroundImage: isValidImageUrl(selectedTrip?.iconURL) ? `url(${selectedTrip.iconURL})` : "none",
                       backgroundSize: "cover",
                       backgroundPosition: "center",
                       height: "calc(100% - 32px)", 
@@ -1371,6 +3409,7 @@ export default function Trips() {
           )}
         </AnimatePresence>
 
+        {!isDesktop && (
         <Box 
           sx={{ 
             position: "fixed", 
@@ -1465,7 +3504,7 @@ export default function Trips() {
           </Box>
           
           <Button
-            onClick={() => { setCreateDialogOpen(true); }} 
+            onClick={() => { navigate("/trips/create"); }} 
             onMouseEnter={() => !scrolled && setExpanded(true)}
             onMouseLeave={() => !scrolled && setExpanded(false)}
             startIcon={<SquarePen sx={{ fontSize: expanded ? 27 : 42 }} />}
@@ -1519,6 +3558,7 @@ export default function Trips() {
             </AnimatePresence>
           </Button>
         </Box>
+        )}
 
         <SwipeableDrawer
           anchor="bottom" 
@@ -1682,6 +3722,30 @@ export default function Trips() {
           <Typography variant="h6" fontWeight={950} letterSpacing="-0.5px" mb={2}>
             Trip Matrix Access Network
           </Typography>
+
+          <Button
+            variant="contained"
+            fullWidth
+            startIcon={<ChatBubbleOutline />}
+            onClick={() => {
+              setShareDrawerOpen(false);
+              setChatShareDialogOpen(true);
+            }}
+            sx={{
+              mb: 2,
+              py: 1.2,
+              borderRadius: 4,
+              fontWeight: 700,
+              textTransform: "none",
+              background: mode === "dark" ? "#ffffff" : "#0f172a",
+              color: mode === "dark" ? "#000000" : "#ffffff",
+              "&:hover": {
+                background: mode === "dark" ? "#f1f1f1" : "#1e293b",
+              },
+            }}
+          >
+            Share Trip to Chats & Groups
+          </Button>
           
           <TextField
             placeholder="Search account connections..." 
@@ -1838,7 +3902,7 @@ export default function Trips() {
 
         <SwipeableDrawer
           anchor="bottom" open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)} onOpen={() => {}} disableSwipeToOpen sx={{ zIndex: 1500 }}
-          PaperProps={{ sx: { borderRadius: 8, p: 3, background: mode === "dark" ? "rgba(20, 20, 20, 0.08)" : "rgba(255,255,255,0.39)", backdropFilter: "blur(20px)", boxShadow: theme.palette.mode === "dark" ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0, 0, 0, 0.1)`, maxWidth: 540, mx: "auto", m: 3 } }}
+          PaperProps={{ sx: { borderRadius: 8, p: 3, background: mode === "dark" ? "rgba(20, 20, 20, 0.08)" : "rgba(255,255,255,0.39)", backdropFilter: "blur(20px)", boxShadow: theme.palette.mode === "dark" ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`, maxWidth: 540, mx: "auto", m: 3 } }}
           ModalProps={{ BackdropProps: { sx: { backdropFilter: "blur(10px)", backgroundColor: "rgba(0,0,0,0)" } } }}
         >
           <Typography variant="h6" fontWeight="700" sx={{ textTransform: "none", textAlign: "center", mb: 2 }}>Delete Trip Instance</Typography>
@@ -1848,44 +3912,21 @@ export default function Trips() {
             <Typography variant="caption" color="text.secondary" sx={{ fontStyle: "italic" }}>This change can't be reversed.</Typography>
           </Box>
           <Stack direction="row" spacing={2} justifyContent="center">
-            <Button variant="outlined" fullWidth onClick={() => setDeleteDialogOpen(false)} sx={{ textTransform: "none", background: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(255,255,255,0.42)", backdropFilter: "blur(10px)", boxShadow: theme.palette.mode === "dark" ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0, 0, 0, 0.1)`, borderRadius: 8, py: 1.2, fontWeight: 600, border: "none", color: mode === "dark" ? "#fff" : "#000", "&:hover": { backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.05)" : "#f5f5f5" } }}>Cancel</Button>
-            <Button variant="contained" fullWidth onClick={handleDeleteTrip} sx={{ textTransform: "none", background: mode === "dark" ? "rgba(229, 57, 53, 0.18)" : "rgba(255, 102, 102, 0.69)", backdropFilter: "blur(10px)", boxShadow: theme.palette.mode === "dark" ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0, 0, 0, 0.1)`, borderRadius: 8, py: 1.2, fontWeight: 600, color: mode === "dark" ? "#fff" : "#000", "&:hover": { backgroundColor: "#c62828" } }}>Delete Trip</Button>
+            <Button variant="outlined" fullWidth onClick={() => setDeleteDialogOpen(false)} sx={{ textTransform: "none", background: mode === "dark" ? "rgba(255, 255, 255, 0.08)" : "rgba(255,255,255,0.42)", backdropFilter: "blur(10px)", boxShadow: theme.palette.mode === "dark" ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`, borderRadius: 8, py: 1.2, fontWeight: 650, border: "none", color: mode === "dark" ? "#fff" : "#000", "&:hover": { backgroundColor: mode === "dark" ? "rgba(255, 255, 255, 0.05)" : "#f5f5f5" } }}>Cancel</Button>
+            <Button variant="contained" fullWidth onClick={handleDeleteTrip} sx={{ textTransform: "none", background: mode === "dark" ? "rgba(229, 57, 53, 0.18)" : "rgba(255, 102, 102, 0.69)", backdropFilter: "blur(10px)", boxShadow: theme.palette.mode === "dark" ? `inset 0 1px 2px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(35, 35, 35, 0.07)` : `inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)`, borderRadius: 8, py: 1.2, fontWeight: 650, color: mode === "dark" ? "#fff" : "#000", "&:hover": { backgroundColor: "#c62828" } }}>Delete Trip</Button>
           </Stack>
         </SwipeableDrawer>
 
-        <CreateTripDrawer
-          createDialogOpen={createDialogOpen}
-          closeDrawer={handleCloseDrawer}
-          step={step}
-          setStep={setStep}
-          newTrip={newTrip}
-          setNewTrip={setNewTrip}
-          selectedMembers={selectedMembers}
-          setSelectedMembers={setSelectedMembers}
-          handleNext={handleNext}
-          handleBack={handleBack}
-          handleCreateTrip={handleCreateTrip}
-          createdTripDetails={createdTripDetails}
-          setCreatedTripDetails={setCreatedTripDetails}
-          user={user}
-          db={db}
-          mode={mode}
+        <UniversalShareToChatDialog
+          open={chatShareDialogOpen}
+          onClose={() => setChatShareDialogOpen(false)}
+          itemType="trip"
+          itemData={selectedTrip || {}}
+          currentUser={user}
+          effectiveChatTheme={mode}
         />
+
         
-        <Drawer anchor="bottom" open={cropDrawerOpen} onClose={() => setCropDrawerOpen(false)} sx={{ zIndex: 1400 }}>
-          <DialogContent sx={{ p: 3, maxWidth: 420, mx: "auto", width: "100%", backgroundColor: isDarkMode ? "#121212" : "#FFF" }}>
-            {uploadedImageSrc && (
-              <Box sx={{ position: "relative", height: 220, width: "100%", borderRadius: "14px", overflow: "hidden" }}>
-                <Cropper image={uploadedImageSrc} crop={crop} zoom={zoom} aspect={1.77} onCropChange={setCrop} onZoomChange={setZoom} onCropComplete={onCropComplete} />
-              </Box>
-            )}
-            <Slider value={zoom} min={1} max={3} step={0.01} onChange={(_, v) => setZoom(v)} sx={{ color: isDarkMode ? "#FFF" : "#000", mt: 3 }} />
-            <Box display="flex" gap={2} mt={2}>
-              <Button fullWidth variant="outlined" onClick={() => setCropDrawerOpen(false)} sx={{ borderRadius: "10px", textTransform: "none" }}>Drop</Button>
-              <Button fullWidth variant="contained" onClick={handleContinueCrop} sx={{ borderRadius: "10px", textTransform: "none", background: isDarkMode ? "#FFF" : "#000", color: isDarkMode ? "#000" : "#FFF" }}>Commit</Button>
-            </Box>
-          </DialogContent>
-        </Drawer>
       </Box>
     </ThemeProvider>
   );

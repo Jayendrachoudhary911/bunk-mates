@@ -14,7 +14,6 @@ import remarkGfm from "remark-gfm";
 import { askTravelAI } from "../utils/groq";
 import { auth } from "../firebase";
 import AIResponseRenderer from "../components/AIResponseRenderer";
-import { designTokens, glass, cardHover, searchFieldSx, ctaButtonSx } from "../theme/designSystem";
 
 import {
   getUserMemory,
@@ -117,6 +116,7 @@ export default function TravelAI() {
         user: auth.currentUser,
         history,
         summary,
+        preferences,
         onChunk: (c) => {
           acc += c;
           setMessages(prev =>

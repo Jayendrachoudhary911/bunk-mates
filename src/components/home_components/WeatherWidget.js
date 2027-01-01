@@ -7,11 +7,14 @@ import {
   SwipeableDrawer,
   Stack,
   useTheme,
+  useMediaQuery,
+  IconButton,
+  Collapse,
 } from "@mui/material";
+import { Close as CloseIcon, ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 import { weatherIcons } from "../../elements/weatherTheme";
 import {
   designTokens,
-  glass,
   cardHover,
   drawerPaperSx,
   drawerBackdropSx,
@@ -58,239 +61,160 @@ const weatherBackgrounds = {
   },
 };
 
-function WeatherDetailsDrawer({ weather, open, onClose }) {
+const formatTime = (unix, offset = 0) => {
+  if (!unix) return "—";
+  return new Date((unix + offset) * 1000).toISOString().substr(11, 5);
+};
+
+export function WeatherDataGrid({ weather, isDark, textMuted }) {
+  const DataItem = ({ label, value, unit = "" }) => (
+    <Box
+      sx={{
+        p: 1.6,
+        borderRadius: 3,
+        backdropFilter: "blur(12px)",
+        background: isDark ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.75)",
+        border: isDark ? "1px solid rgba(255,255,255,0.12)" : "1px solid rgba(0,0,0,0.06)",
+        transition: "all 0.2s ease",
+        "&:hover": {
+          transform: "translateY(-2px)",
+          boxShadow: isDark ? "0 8px 24px rgba(0,0,0,0.3)" : "0 8px 20px rgba(0,0,0,0.08)",
+        },
+      }}
+    >
+      <Typography variant="caption" sx={{ opacity: 0.65, fontWeight: 700, letterSpacing: 0.4 }}>
+        {label}
+      </Typography>
+      <Typography variant="h6" fontWeight={900} sx={{ mt: 0.5, lineHeight: 1.2 }}>
+        {value}
+        {unit && (
+          <Box component="span" sx={{ ml: 0.3, opacity: 0.6, fontSize: "0.8em", fontWeight: 600 }}>
+            {unit}
+          </Box>
+        )}
+      </Typography>
+    </Box>
+  );
+
+  return (
+    <Box>
+      <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: 1.2, textTransform: "uppercase", color: textMuted, display: "block", mb: 1 }}>
+        Meteorological Data
+      </Typography>
+      <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
+        <Grid item xs={6} sm={4}>
+          <DataItem label="Feels Like" value={weather.feelsLike ?? "—"} unit="°C" />
+        </Grid>
+        <Grid item xs={6} sm={4}>
+          <DataItem label="Humidity" value={weather.humidity ?? "—"} unit="%" />
+        </Grid>
+        <Grid item xs={6} sm={4}>
+          <DataItem label="Pressure" value={weather.pressure ?? "—"} unit=" hPa" />
+        </Grid>
+        <Grid item xs={6} sm={4}>
+          <DataItem label="Visibility" value={weather.visibility ? (weather.visibility / 1000).toFixed(1) : "—"} unit=" km" />
+        </Grid>
+        <Grid item xs={6} sm={4}>
+          <DataItem label="Cloud Cover" value={weather.clouds ?? "—"} unit="%" />
+        </Grid>
+        <Grid item xs={6} sm={4}>
+          <DataItem label="Rain / Snow" value={weather.rain || weather.snow ? `${weather.rain || weather.snow}` : "0"} unit=" mm" />
+        </Grid>
+      </Grid>
+
+      <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: 1.2, textTransform: "uppercase", color: textMuted, display: "block", mb: 1 }}>
+        Wind & Atmosphere
+      </Typography>
+      <Grid container spacing={1.5} sx={{ mb: 2.5 }}>
+        <Grid item xs={6} sm={4}>
+          <DataItem label="Wind Speed" value={weather.windSpeed ?? weather.wind ?? "—"} unit=" m/s" />
+        </Grid>
+        <Grid item xs={6} sm={4}>
+          <DataItem label="Direction" value={weather.windDeg ? `${weather.windDeg}°` : "—"} />
+        </Grid>
+        <Grid item xs={6} sm={4}>
+          <DataItem label="Gusts" value={weather.windGust || "—"} unit=" m/s" />
+        </Grid>
+      </Grid>
+
+      <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: 1.2, textTransform: "uppercase", color: textMuted, display: "block", mb: 1 }}>
+        Sun & Daylight
+      </Typography>
+      <Grid container spacing={1.5}>
+        <Grid item xs={6}>
+          <DataItem label="Sunrise" value={formatTime(weather.sunrise, 0)} />
+        </Grid>
+        <Grid item xs={6}>
+          <DataItem label="Sunset" value={formatTime(weather.sunset, 0)} />
+        </Grid>
+      </Grid>
+    </Box>
+  );
+}
+
+function WeatherDetailsDrawer({ weather, open, onClose, isDesktop }) {
   const theme = useTheme();
   if (!weather) return null;
 
   const isDark = theme.palette.mode === "dark";
   const currentCondition = weather.main || "Default";
-
-  const bgGradient =
-    (weatherBackgrounds[currentCondition] || weatherBackgrounds.Default)[
-      isDark ? "dark" : "light"
-    ];
-
+  const bgGradient = (weatherBackgrounds[currentCondition] || weatherBackgrounds.Default)[isDark ? "dark" : "light"];
   const textPrimary = theme.palette.text.primary;
-  const textMuted = isDark
-    ? "rgba(255,255,255,0.6)"
-    : "rgba(0,0,0,0.55)";
-
-  const formatTime = (unix, offset) =>
-    new Date((unix + offset) * 1000).toISOString().substr(11, 5);
-
-  const SectionTitle = ({ title, index }) => (
-    <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 4, mb: 1.5 }}>
-      <Typography
-        variant="caption"
-        sx={{
-          fontWeight: 900,
-          opacity: 0.4,
-        }}
-      >
-        {index}.
-      </Typography>
-      <Typography
-        variant="caption"
-        sx={{
-          fontWeight: 800,
-          letterSpacing: 1.2,
-          textTransform: "uppercase",
-          color: textMuted,
-        }}
-      >
-        {title}
-      </Typography>
-    </Stack>
-  );
-
-  const DataItem = ({ label, value, unit }) => {
-    const theme = useTheme();
-    const isDark = theme.palette.mode === "dark";
-
-    return (
-      <Box
-        sx={{
-          p: 2,
-          borderRadius: 3,
-          backdropFilter: "blur(12px)",
-          background: isDark
-            ? "rgba(255,255,255,0.06)"
-            : "rgba(255,255,255,0.8)",
-          border: isDark
-            ? "1px solid rgba(255,255,255,0.14)"
-            : "1px solid rgba(0,0,0,0.08)",
-          transition: "transform 200ms ease, box-shadow 200ms ease",
-          "&:hover": {
-            transform: "translateY(-2px)",
-            boxShadow: isDark
-              ? "0 10px 30px rgba(0,0,0,0.4)"
-              : "0 10px 30px rgba(0,0,0,0.15)",
-          },
-        }}
-      >
-        <Typography
-          variant="caption"
-          sx={{
-            opacity: 0.65,
-            fontWeight: 700,
-            letterSpacing: 0.4,
-          }}
-        >
-          {label}
-        </Typography>
-
-        <Typography
-          variant="h6"
-          fontWeight={900}
-          sx={{ mt: 0.5, lineHeight: 1.2 }}
-        >
-          {value}
-          <Box
-            component="span"
-            sx={{
-              ml: 0.3,
-              opacity: 0.6,
-              fontSize: "0.8em",
-              fontWeight: 600,
-            }}
-          >
-            {unit}
-          </Box>
-        </Typography>
-      </Box>
-    );
-  };
+  const textMuted = isDark ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.55)";
 
   return (
     <SwipeableDrawer
-      anchor="bottom"
+      anchor={isDesktop ? "right" : "bottom"}
       open={open}
       onClose={onClose}
       onOpen={() => {}}
-      ModalProps={{
-        BackdropProps: { sx: drawerBackdropSx },
-      }}
+      ModalProps={{ BackdropProps: { sx: drawerBackdropSx } }}
       PaperProps={{
         sx: {
           ...drawerPaperSx(isDark ? "dark" : "light"),
-          m: 1,
-          height: "75vh",
+          m: 0,
+          width: isDesktop ? { sm: 460, md: 500 } : "100%",
+          maxWidth: "100vw",
+          height: isDesktop ? "100%" : "auto",
+          maxHeight: isDesktop ? "100vh" : "85vh",
           background: bgGradient,
           transition: "background 800ms ease",
+          borderRadius: isDesktop ? "24px 0 0 24px" : "24px 24px 0 0",
         },
       }}
     >
-      <Box
-        sx={{
-          p: 3,
-          pb: 8,
-          mx: "auto",
-          color: textPrimary,
-          width: "100%",
-          maxWidth: 720,
-        }}
-      >
-        <DrawerHandle mode={isDark ? "dark" : "light"} />
+      <Box sx={{ p: { xs: 2.5, sm: 3 }, pb: 6, color: textPrimary, width: "100%", maxWidth: 640, mx: "auto", overflowY: "auto", height: isDesktop ? "100%" : "auto" }}>
+        {!isDesktop && <DrawerHandle mode={isDark ? "dark" : "light"} />}
 
         {/* Header */}
-        <Stack
-          direction="row"
-          justifyContent="space-between"
-          alignItems="center"
-          mb={4}
-        >
+        <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3} mt={isDesktop ? 1.5 : 0}>
           <Box>
             <Typography variant="h5" fontWeight={900}>
-              {weather.city}, {weather.country}
+              {weather.city || "Current Location"}, {weather.country || ""}
             </Typography>
             <Typography variant="caption" sx={{ color: textMuted }}>
-              Station ID: {weather.id} • GMT
-              {weather.timezone / 3600 >= 0 ? "+" : ""}
-              {weather.timezone / 3600}
+              Station ID: {weather.id || "Live"} • GMT{weather.timezone ? (weather.timezone / 3600 >= 0 ? "+" : "") + weather.timezone / 3600 : ""}
             </Typography>
           </Box>
+          <IconButton size="small" onClick={onClose} sx={{ color: textPrimary, bgcolor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.05)" }}>
+            <CloseIcon fontSize="small" />
+          </IconButton>
         </Stack>
 
-        {/* Hero Temperature */}
-        <Box sx={{ textAlign: "center", mb: 5 }}>
-          <Typography
-            variant="h1"
-            sx={{
-              fontWeight: 900,
-              fontSize: { xs: "4.5rem", sm: "5.5rem" },
-              letterSpacing: -2,
-            }}
-          >
+        {/* Hero Temp */}
+        <Box sx={{ textAlign: "center", mb: 4, py: 1 }}>
+          <Box sx={{ display: "inline-flex", p: 1, mb: 1 }}>
+            {weatherIcons[weather.main] || weatherIcons.Default}
+          </Box>
+          <Typography variant="h1" sx={{ fontWeight: 900, fontSize: { xs: "3.5rem", sm: "4.5rem" }, letterSpacing: -2, lineHeight: 1 }}>
             {weather.temp}°
           </Typography>
-          <Typography
-            variant="h6"
-            fontWeight={700}
-            sx={{ opacity: 0.75, textTransform: "capitalize" }}
-          >
+          <Typography variant="h6" fontWeight={700} sx={{ opacity: 0.8, textTransform: "capitalize", mt: 0.5 }}>
             {weather.desc}
           </Typography>
         </Box>
 
-        {/* Sections */}
-        <SectionTitle index="1" title="Meteorological Data" />
-        <Grid container spacing={2} sx={{ mt: 2 }}>
-          <Grid item xs={6} sm={4}>
-            <DataItem label="Feels Like" value={weather.feelsLike} unit="°C" />
-          </Grid>
-          <Grid item xs={6} sm={4}>
-            <DataItem label="Pressure" value={weather.pressure} unit=" hPa" />
-          </Grid>
-          <Grid item xs={6} sm={4}>
-            <DataItem label="Humidity" value={weather.humidity} unit="%" />
-          </Grid>
-          <Grid item xs={6} sm={4}>
-            <DataItem
-              label="Visibility"
-              value={(weather.visibility / 1000).toFixed(1)}
-              unit=" km"
-            />
-          </Grid>
-        </Grid>
-
-        <SectionTitle index="2" title="Sky & Precipitation" />
-        <Grid container spacing={2}>
-          <Grid item xs={6}>
-            <DataItem label="Cloudiness" value={weather.clouds} unit="%" />
-          </Grid>
-          <Grid item xs={6}>
-            <DataItem label="Condition" value={weather.main} />
-          </Grid>
-          <Grid item xs={6}>
-            <DataItem label="Rain (1h)" value={weather.rain || 0} unit=" mm" />
-          </Grid>
-          <Grid item xs={6}>
-            <DataItem label="Snow (1h)" value={weather.snow || 0} unit=" mm" />
-          </Grid>
-        </Grid>
-
-        <SectionTitle index="3" title="Wind & Atmosphere" />
-        <Grid container spacing={2}>
-          <Grid item xs={6}>
-            <DataItem label="Wind Speed" value={weather.windSpeed} unit=" m/s" />
-          </Grid>
-          <Grid item xs={6}>
-            <DataItem label="Direction" value={weather.windDeg} unit="°" />
-          </Grid>
-          <Grid item xs={6}>
-            <DataItem label="Gusts" value={weather.windGust || "—"} unit=" m/s" />
-          </Grid>
-        </Grid>
-
-        <SectionTitle index="4" title="Solar & System" />
-        <Grid container spacing={2}>
-          <Grid item xs={6}>
-            <DataItem label="Sunrise" value={formatTime(weather.sunrise, 0)} />
-          </Grid>
-          <Grid item xs={6}>
-            <DataItem label="Sunset" value={formatTime(weather.sunset, 0)} />
-          </Grid>
-        </Grid>
+        <WeatherDataGrid weather={weather} isDark={isDark} textMuted={textMuted} />
       </Box>
     </SwipeableDrawer>
   );
@@ -301,90 +225,87 @@ export default function WeatherWidget({
   weatherLoading,
   mode,
   textColor,
-  theme,
+  theme: themeProp,
 }) {
+  const muiTheme = useTheme();
+  const theme = themeProp || muiTheme;
   const [weatherOpen, setWeatherOpen] = useState(false);
+  const isDesktop = useMediaQuery(theme.breakpoints.up("md"));
+  const isDark = (mode || theme.palette.mode) === "dark";
+
+  const handleWidgetClick = () => {
+    setWeatherOpen(true);
+  };
 
   return (
     <>
       <Box
-        onClick={() => setWeatherOpen(true)}
         sx={{
-          ...flexRowSx,
-          gap: 1.6,
-          px: 0,
-          py: 1.3,
+          display: "flex",
+          flexDirection: "column",
           borderRadius: designTokens.radii.card,
-          minHeight: 58,
-          maxWidth: 200,
-          width: { xs: "100%", sm: "auto" },
-          cursor: "pointer",
-          ...cardHover,
+          transition: "all 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
+          position: "relative",
+          zIndex: 2,
         }}
       >
-        {weatherLoading ? (
-          <CircularProgress
-            size={24}
-            sx={{
-              color: textColor,
-            }}
-          />
-        ) : weather ? (
-          <>
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              {weatherIcons[weather.main] || weatherIcons.Default}
-            </Box>
+        {/* COMPACT PILL / TRIGGER */}
+        <Box
+          onClick={handleWidgetClick}
+          sx={{
+            ...flexRowSx,
+            gap: 1.6,
+            px: 1.5,
+            py: 1.2,
+            borderRadius: designTokens.radii.card,
+            minHeight: 56,
+            maxWidth: 220,
+            cursor: "pointer",
+            ...cardHover,
+            background: 'transparent',
+            border: `0px solid ${isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.06)"}`,
+            backdropFilter: "blur(14px)",
+            WebkitBackdropFilter: "blur(14px)",
+            boxShadow: 'none',
+          }}
+        >
+          {weatherLoading ? (
+            <CircularProgress size={22} sx={{ color: textColor }} />
+          ) : weather ? (
+            <>
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+                {weatherIcons[weather.main] || weatherIcons.Default}
+              </Box>
 
-            <Box sx={{ lineHeight: 1.2 }}>
-              <Typography
-                variant="h6"
-                sx={{
-                  fontWeight: 800,
-                  letterSpacing: 0.2,
-                  color: textColor,
-                }}
-              >
-                {weather.temp}°C
-                {weather.city && (
-                  <Box component="span" sx={{ opacity: 0.8, fontWeight: 600 }}>
-                    {" "}
-                    · {weather.city}
-                  </Box>
-                )}
-              </Typography>
+              <Box sx={{ lineHeight: 1.2, flex: 1 }}>
+                <Typography variant="h6" sx={{ fontWeight: 800, letterSpacing: 0.2, color: textColor, fontSize: "1rem" }}>
+                  {weather.temp}°C
+                  {weather.city && (
+                    <Box component="span" sx={{ opacity: 0.8, fontWeight: 600, fontSize: "0.85rem" }}>
+                      {" "}· {weather.city}
+                    </Box>
+                  )}
+                </Typography>
 
-              <Typography
-                variant="caption"
-                sx={{
-                  textTransform: "capitalize",
-                  color: theme.palette.text.secondary,
-                  fontWeight: 600,
-                }}
-              >
-                {weather.desc}
-              </Typography>
-            </Box>
-          </>
-        ) : (
-          <Typography
-            variant="body2"
-            sx={{ color: textColor + "ac", fontWeight: 600 }}
-          >
-            Weather unavailable
-          </Typography>
-        )}
+                <Typography variant="caption" sx={{ textTransform: "capitalize", color: theme.palette.text.secondary, fontWeight: 600 }}>
+                  {weather.desc}
+                </Typography>
+              </Box>
+            </>
+          ) : (
+            <Typography variant="body2" sx={{ color: textColor + "ac", fontWeight: 600 }}>
+              Weather unavailable
+            </Typography>
+          )}
+        </Box>
       </Box>
 
+      {/* WEATHER DETAILS DRAWER (Slide-in Drawer on Desktop & Mobile) */}
       <WeatherDetailsDrawer
         weather={weather}
         open={weatherOpen}
         onClose={() => setWeatherOpen(false)}
+        isDesktop={isDesktop}
       />
     </>
   );

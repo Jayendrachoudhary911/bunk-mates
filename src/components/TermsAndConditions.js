@@ -11,129 +11,185 @@ import {
   ListItem,
   ListItemText,
   Link as MuiLink,
+  Breadcrumbs,
+  Chip,
+  Stack,
 } from "@mui/material";
+import {
+  ShieldOutlined as ShieldIcon,
+  Home as HomeIcon,
+  NavigateNext as NavigateNextIcon,
+  CheckCircleOutlineRounded as CheckIcon,
+  GavelOutlined as GavelIcon,
+} from "@mui/icons-material";
 import { Link } from "react-router-dom";
 
 export default function TermsAndConditionsDark() {
   useEffect(() => {
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: "auto" });
   }, []);
 
   return (
-    <>
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default", color: "text.primary" }}>
       {/* Header */}
       <AppBar
         position="sticky"
         elevation={0}
+        color="transparent"
         sx={{
-          bgcolor: "rgba(18, 18, 18, 0.6)",
-          backdropFilter: "blur(10px)",
-          borderBottom: "0px solid rgba(255,255,255,0.08)",
+          bgcolor: "background.paper",
+          borderBottom: 1,
+          borderColor: "divider",
+          backdropFilter: "blur(16px)",
+          zIndex: 1100,
         }}
       >
-        <Toolbar>
-          <Typography
-            variant="h6"
+        <Toolbar sx={{ maxWidth: 1120, width: "100%", mx: "auto", px: { xs: 2, sm: 3 } }}>
+          <Box
             sx={{
-              flexGrow: 1,
-              fontWeight: 800,
-              color: "#fff",
-              letterSpacing: 0.5,
+              width: 40,
+              height: 40,
+              display: "grid",
+              placeItems: "center",
+              borderRadius: 3,
+              bgcolor: "primary.main",
+              color: "primary.contrastText",
+              mr: 2,
+              boxShadow: "0 4px 12px rgba(22, 140, 128, 0.2)",
             }}
           >
+            <ShieldIcon fontSize="small" />
+          </Box>
+          <Typography sx={{ flexGrow: 1, fontWeight: 800, letterSpacing: "-0.03em", fontSize: "1.1rem" }}>
             BunkMates
           </Typography>
+          <Chip label="Terms of Service" size="small" color="primary" variant="outlined" sx={{ fontWeight: 600 }} />
         </Toolbar>
       </AppBar>
 
       {/* Main Content */}
       <Box
+        component="main"
         sx={{
-          minHeight: "100vh",
-          bgcolor: "linear-gradient(180deg, #0f0f0f 0%, #1b1b1b 100%)",
-          py: 8,
-          color: "#e0e0e0",
+          py: { xs: 3, sm: 6, md: 8 },
+          px: { xs: 2, sm: 3 },
         }}
       >
-        <Container maxWidth="md">
+        <Container maxWidth="md" disableGutters>
+          
+          {/* Path Navigation Breadcrumbs */}
+          <Breadcrumbs
+            separator={<NavigateNextIcon fontSize="small" />}
+            aria-label="breadcrumb"
+            sx={{ mb: 3, "& .MuiBreadcrumbs-li": { fontSize: "0.85rem", fontWeight: 500 } }}
+          >
+            <MuiLink component={Link} to="/" color="inherit" sx={{ display: "flex", alignItems: "center", gap: 0.5, textDecoration: "none", "&:hover": { color: "primary.main" } }}>
+              <HomeIcon sx={{ fontSize: 16 }} /> Home
+            </MuiLink>
+            <Typography color="text.primary" sx={{ fontWeight: 600 }}>Terms &amp; Conditions</Typography>
+          </Breadcrumbs>
+
           <Paper
-            elevation={6}
+            elevation={0}
+            variant="outlined"
             sx={{
-              px: { xs: 3, sm: 6 },
-              py: { xs: 5, sm: 8 },
-              borderRadius: 4,
-              background: "rgba(30,30,30,0.9)",
-              backdropFilter: "blur(12px)",
-              color: "#e0e0e0",
-              border: "1px solid rgba(255,255,255,0.1)",
+              overflow: "hidden",
+              borderRadius: { xs: 3, sm: 5 },
+              borderColor: "divider",
+              bgcolor: "background.paper",
+              boxShadow: "0 20px 48px rgba(0,0,0,0.04)",
             }}
           >
-            <Typography
-              variant="h3"
-              fontWeight={700}
-              gutterBottom
+            {/* Title Banner */}
+            <Box
               sx={{
+                p: { xs: 3, sm: 5, md: 6 },
+                bgcolor: "action.hover",
+                borderBottom: 1,
+                borderColor: "divider",
                 textAlign: "center",
-                color: "#ffffff",
-                fontSize: { xs: "2rem", sm: "2.8rem" },
               }}
             >
-              Terms & Conditions
-            </Typography>
-
-            <Typography
-              variant="subtitle2"
-              color="rgba(200,200,200,0.8)"
-              sx={{ textAlign: "center", mb: 4 }}
-            >
-              Last Updated: October 23, 2025
-            </Typography>
-
-            <Divider sx={{ mb: 5, borderColor: "rgba(255,255,255,0.1)" }} />
-
-            {sections.map((section, index) => (
-              <TOSSection key={index} {...section} />
-            ))}
-
-            <Typography variant="body1" fontWeight={500} sx={{ mt: 4 }}>
-              Email: team.bunkmates@gmail.com
-              <br />
-              Address: Rajasthan, India
-            </Typography>
-
-            {/* Privacy Policy Link */}
-            <Box sx={{ mt: 6, textAlign: "center" }}>
-              <Typography variant="body2" color="rgba(200,200,200,0.7)">
-                Read our{" "}
-                <MuiLink
-                  component={Link}
-                  to="/privacy-policy"
-                  color="primary"
-                  underline="hover"
-                >
-                  Privacy Policy
-                </MuiLink>{" "}
-                to learn how we handle your data.
+              <Stack direction="row" spacing={1} justifyContent="center" alignItems="center" sx={{ mb: 2 }}>
+                <GavelIcon color="primary" fontSize="small" />
+                <Chip label="Legal Agreement & Guidelines" size="small" variant="outlined" sx={{ fontWeight: 600 }} />
+              </Stack>
+              <Typography
+                variant="h3"
+                component="h1"
+                fontWeight={850}
+                gutterBottom
+                sx={{
+                  letterSpacing: "-0.045em",
+                  color: "text.primary",
+                  fontSize: { xs: "2rem", sm: "2.8rem", md: "3rem" },
+                }}
+              >
+                Terms &amp; Conditions
+              </Typography>
+              <Typography
+                variant="subtitle2"
+                color="text.secondary"
+                sx={{ fontWeight: 600, letterSpacing: "0.02em" }}
+              >
+                Last Updated: October 23, 2025
               </Typography>
             </Box>
+
+            {/* Terms Sections Body */}
+            <Box sx={{ px: { xs: 3, sm: 5, md: 6 }, py: 4 }}>
+              
+              {sections.map((section, index) => (
+                <TOSSection key={index} number={`0${index + 1}`} {...section} />
+              ))}
+
+              <Box sx={{ mt: 4, p: 3, borderRadius: 3, bgcolor: "action.hover", border: "1px solid", borderColor: "divider" }}>
+                <Typography variant="body1" fontWeight={700} sx={{ mb: 1, color: "text.primary" }}>
+                  Official Contact Details
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.7 }}>
+                  Email:{" "}
+                  <MuiLink href="mailto:team.bunkmates@gmail.com" underline="hover" sx={{ fontWeight: 600 }}>
+                    team.bunkmates@gmail.com
+                  </MuiLink>
+                  <br />
+                  Address: Rajasthan, India
+                </Typography>
+              </Box>
+
+              <Divider sx={{ my: 4 }} />
+
+              {/* Privacy Policy Link Footer */}
+              <Box sx={{ py: 2, textAlign: "center" }}>
+                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
+                  Read our{" "}
+                  <MuiLink
+                    component={Link}
+                    to="/privacy-policy"
+                    color="primary"
+                    underline="hover"
+                    sx={{ fontWeight: 700 }}
+                  >
+                    Privacy Policy
+                  </MuiLink>{" "}
+                  to learn how we protect your personal data.
+                </Typography>
+              </Box>
+            </Box>
           </Paper>
+
+          {/* Copyright Footer */}
+          <Typography
+            component="footer"
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: "block", textAlign: "center", mt: 4, mb: 2, fontWeight: 600 }}
+          >
+            © {new Date().getFullYear()} BunkMates. All rights reserved.
+          </Typography>
         </Container>
       </Box>
-
-      {/* Footer */}
-      <Box
-        sx={{
-          bgcolor: "#121212",
-          py: 3,
-          textAlign: "center",
-          borderTop: "1px solid rgba(255,255,255,0.08)",
-        }}
-      >
-        <Typography variant="body2" color="rgba(255,255,255,0.6)">
-          © {new Date().getFullYear()} BunkMates. All rights reserved.
-        </Typography>
-      </Box>
-    </>
+    </Box>
   );
 }
 
@@ -276,49 +332,90 @@ const sections = [
   },
 ];
 
-// Reusable Section Component
-function TOSSection({ title, content, list }) {
+// Reusable Section Component with Timeline Number Badge
+function TOSSection({ number, title, content, list }) {
   return (
-    <Box sx={{ mb: 5 }}>
-      <Typography
-        variant="h6"
-        fontWeight={700}
-        gutterBottom
-        sx={{
-          color: "#fff",
-          mb: 1.5,
-        }}
-      >
-        {title}
-      </Typography>
-
-      {content && (
-        <Typography
-          variant="body1"
+    <Box component="section" sx={{ mb: { xs: 4, sm: 5 } }}>
+      <Stack direction="row" spacing={2} alignItems="flex-start">
+        <Box
+          aria-hidden="true"
           sx={{
-            mb: list ? 1.5 : 0,
-            color: "#ccc",
-            lineHeight: 1.7,
+            flex: "0 0 auto",
+            width: 36,
+            height: 36,
+            borderRadius: 2.5,
+            display: "grid",
+            placeItems: "center",
+            bgcolor: "primary.main",
+            color: "primary.contrastText",
+            fontSize: "0.82rem",
+            fontWeight: 800,
+            boxShadow: "0 4px 12px rgba(22, 140, 128, 0.2)",
           }}
         >
-          {content}
-        </Typography>
-      )}
+          {number}
+        </Box>
+        <Box sx={{ minWidth: 0, flex: 1 }}>
+          <Typography
+            variant="h6"
+            component="h2"
+            fontWeight={750}
+            gutterBottom
+            sx={{
+              color: "text.primary",
+              fontSize: { xs: "1.1rem", sm: "1.2rem" },
+              letterSpacing: "-0.02em",
+              mb: 1.5,
+            }}
+          >
+            {title}
+          </Typography>
 
-      {list && (
-        <List dense disablePadding sx={{ pl: 2 }}>
-          {list.map((item, idx) => (
-            <ListItem key={idx} sx={{ py: 0.4 }}>
-              <ListItemText
-                primaryTypographyProps={{
-                  sx: { fontSize: "0.95rem", color: "#aaa" },
-                }}
-                primary={item}
-              />
-            </ListItem>
-          ))}
-        </List>
-      )}
+          {content && (
+            <Typography
+              variant="body1"
+              sx={{
+                mb: list ? 1.5 : 0,
+                color: "text.secondary",
+                lineHeight: 1.8,
+                fontSize: { xs: "0.93rem", sm: "0.97rem" },
+              }}
+            >
+              {content}
+            </Typography>
+          )}
+
+          {list && (
+            <List disablePadding sx={{ mt: 1 }}>
+              {list.map((item, idx) => (
+                <ListItem
+                  key={idx}
+                  disableGutters
+                  alignItems="flex-start"
+                  sx={{
+                    py: 0.8,
+                    px: 1.5,
+                    mb: 0.8,
+                    borderRadius: 2,
+                    bgcolor: "action.hover",
+                    border: "1px solid",
+                    borderColor: "divider",
+                    gap: 1.2,
+                  }}
+                >
+                  <CheckIcon sx={{ color: "success.main", fontSize: 18, mt: "3px", flex: "0 0 auto" }} />
+                  <ListItemText
+                    primary={item}
+                    primaryTypographyProps={{
+                      sx: { fontSize: "0.93rem", color: "text.primary", lineHeight: 1.65, fontWeight: 500 },
+                    }}
+                  />
+                </ListItem>
+              ))}
+            </List>
+          )}
+        </Box>
+      </Stack>
     </Box>
   );
 }

@@ -9,14 +9,6 @@ import {
 } from "@mui/material";
 import { motion, AnimatePresence } from "framer-motion";
 import { AccessTime } from "../../icons";
-import {
-  designTokens,
-  glass,
-  cardHover,
-  drawerPaperSx,
-  drawerBackdropSx,
-  DrawerHandle,
-} from "../../theme/designSystem";
 
 const PRIORITY_COLORS = {
   high: {

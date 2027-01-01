@@ -10,6 +10,7 @@ import {
   CircularProgress,
   IconButton,
   InputAdornment,
+  alpha
 } from "@mui/material";
 import MailOutlineIcon from "@mui/icons-material/MailOutline";
 import VisibilityIcon from "@mui/icons-material/Visibility";
@@ -78,7 +79,6 @@ export default function AuthSignup({
   });
 
   const primaryBg = activeTheme?.light?.bg || "#D7E3FF";
-  const primaryText = activeTheme?.light?.text || "#001B3F";
   const accentColor = activeTheme?.accent || "#88b7f0";
 
   const [showPassword, setShowPassword] = useState(false);
@@ -750,22 +750,22 @@ export default function AuthSignup({
               fullWidth
               sx={{
                 backgroundColor: primaryBg,
-                color: primaryText,
+                color: "#000000",
                 borderRadius: "28px",
                 py: 1.35,
                 fontWeight: 800,
                 fontSize: "0.85rem",
                 letterSpacing: "0.05em",
-                boxShadow: `0 4px 18px ${primaryBg}35`,
+                boxShadow: "0 4px 18px rgba(255, 255, 255, 0.09)",
                 transition: "background-color 0.25s ease, box-shadow 0.25s ease",
                 "&:hover": {
-                  backgroundColor: accentColor,
-                  boxShadow: `0 6px 24px ${accentColor}55`,
+                  backgroundColor: alpha(primaryBg, 0.9),
+                  boxShadow: "0 6px 24px rgba(255, 255, 255, 0.16)",
                 },
               }}
             >
               {loading ? (
-                <CircularProgress size={20} sx={{ color: primaryText }} />
+                <CircularProgress size={20} sx={{ color: "#000000" }} />
               ) : (
                 "JOIN CLAN"
               )}
@@ -805,9 +805,9 @@ export default function AuthSignup({
                 navigate("/auth/login");
               }}
               sx={{
-                backgroundColor: "#000000",
+                backgroundColor: "#f1f1f111",
                 color: "#ffffff",
-                border: "1px solid rgba(255, 255, 255, 0.22)",
+                boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)',
                 borderRadius: "28px",
                 py: 1.2,
                 fontWeight: 800,
@@ -841,18 +841,18 @@ export default function AuthSignup({
               disabled={loading}
               sx={{
                 backgroundColor: primaryBg,
-                color: primaryText,
+                color: "#000000",
                 borderRadius: "28px",
                 py: 1.2,
                 fontWeight: 800,
                 fontSize: "0.82rem",
                 textTransform: "uppercase",
                 letterSpacing: "0.04em",
-                boxShadow: `0 4px 18px ${primaryBg}35`,
+                boxShadow: "0 4px 18px rgba(255, 255, 255, 0.09)",
                 transition: "background-color 0.25s ease, box-shadow 0.25s ease",
                 "&:hover": {
-                  backgroundColor: accentColor,
-                  boxShadow: `0 6px 24px ${accentColor}55`,
+                  backgroundColor: alpha(primaryBg, 0.9),
+                  boxShadow: "0 6px 24px rgba(255, 255, 255, 0.16)",
                 },
               }}
             >

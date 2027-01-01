@@ -228,7 +228,7 @@ export function useCreateTripDrawer() {
               Authorization: `Bearer ${userGroqKey}`,
             },
             body: JSON.stringify({
-              model: "llama-3.3-70b-versatile",
+              model: "openai/gpt-oss-120b",
               messages: [
                 {
                   role: "user",
@@ -379,7 +379,7 @@ Do not output markdown code blocks. Raw JSON only.`;
           Authorization: `Bearer ${userGroqKey}`,
         },
         body: JSON.stringify({
-          model: "llama-3.3-70b-versatile",
+          model: "openai/gpt-oss-120b",
           messages: [{ role: "user", content: prompt }],
           temperature: 0.3,
         }),
@@ -427,10 +427,13 @@ Do not output markdown code blocks. Raw JSON only.`;
     handleContributionChange,
     totalContribution,
     handleCreateTrip,
-    isFetchingLocation,
+    isPostCreateAiModalOpen,
+    setIsPostCreateAiModalOpen,
+    latestTripId,
     createdTripDetails,
     setCreatedTripDetails,
     isGeneratingPostAi,
     handleGeneratePostAiTimelineAndChecklist,
+    isFetchingLocation,
   };
 }

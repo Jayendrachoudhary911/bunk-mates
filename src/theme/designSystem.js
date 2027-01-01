@@ -10,7 +10,7 @@ import { Search } from "../icons";
 export const designTokens = {
   dark: {
     bg: "#060606",
-    surface: "rgba(20, 20, 20, 0.75)",
+    surface: "rgba(20, 20, 20, 0.65)",
     surfaceMuted: "rgba(25, 25, 25, 0.45)",
     cardBg: "rgba(30, 30, 30, 0.22)",
     cardHoverBg: "rgba(35, 35, 35, 0.35)",
@@ -55,7 +55,7 @@ export const designTokens = {
     drawer: 8, // 32px
     button: 8, // 32px pill
     buttonPill: "35px",
-    input: 8,
+    input: 5,
     chip: 4,
     dragHandle: 999,
   },
@@ -110,8 +110,8 @@ export const glass = (mode = "dark", custom = {}) => {
 export const cardHover = {
   transition: "all 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
   "&:hover": {
-    transform: "translateY(-2px)",
-    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.12)",
+    transform: "translateY(0px)",
+    boxShadow: "0",
   },
 };
 
@@ -149,16 +149,23 @@ export const drawerPaperSx = (mode = "dark", custom = {}) => {
   const tokens = isDark ? designTokens.dark : designTokens.light;
 
   return {
-    borderRadius: designTokens.radii.drawer,
-    p: 3.5,
-    pb: 4,
+    borderRadius: { xs: 8, md: "28px" },
+    p: { xs: 2, sm: 3, md: 3.5 },
+    pb: { xs: 4, md: 3.5 },
     background: tokens.surface,
     backdropFilter: designTokens.blurs.deep,
     WebkitBackdropFilter: designTokens.blurs.deep,
     boxShadow: tokens.drawerShadow,
-    maxWidth: 540,
+    maxWidth: { xs: "100%", md: 620 },
     mx: "auto",
-    m: 2,
+    m: { xs: 1.5, md: "auto" },
+    top: { md: 0 },
+    bottom: { md: 0 },
+    left: { md: 0 },
+    right: { md: 0 },
+    height: { md: "fit-content" },
+    maxHeight: { xs: "80vh", md: "85vh" },
+    border: `0px solid ${tokens.border}`,
     backgroundImage: "none",
     ...custom,
   };
@@ -1061,7 +1068,6 @@ export const settingsSectionSx = (mode = "dark", custom = {}) => ({
  * Colored Tag / Category Chip
  */
 export const tagChipSx = (mode = "dark", color = "#4ADE80", custom = {}) => {
-  const isDark = mode === "dark";
   // Parse a soft tinted background from the accent color
   return {
     display: "inline-flex",
@@ -1080,4 +1086,65 @@ export const tagChipSx = (mode = "dark", color = "#4ADE80", custom = {}) => {
     ...custom,
   };
 };
+
+/**
+ * Monochrome Design System Configuration
+ * Incorporating top/bottom reflections, strict monochrome palette, and custom radiuses.
+ */
+export const MONOCHROME_DESIGN_SYSTEM = {
+  colors: {
+    dark: {
+      main: "#000000",
+      card: "rgba(30, 30, 30, 0.22)",
+      cta: "#ffffff",
+      text: "#ffffff",
+      textSecondary: "rgba(255, 255, 255, 0.7)",
+      border: "rgba(255, 255, 255, 0.11)",
+    },
+    light: {
+      main: "#f1f1f1",
+      card: "rgba(255, 255, 255, 0.4)",
+      cta: "#000000",
+      text: "#000000",
+      textSecondary: "rgba(0, 0, 0, 0.65)",
+      border: "rgba(0, 0, 0, 0.08)",
+    },
+  },
+  shadows: {
+    largeComponent: (mode) =>
+      mode === "dark"
+        ? "inset 0 1px 1px rgba(255, 255, 255, 0.11), inset 0 -1px 1px rgba(255, 255, 255, 0.07), 0 1px 0px rgba(0,0,0,0.1)"
+        : "inset 0 1px 1px rgba(255, 255, 255, 0.8), inset 0 -1px 1px rgba(0,0,0,0.1), 0 1px 0px rgba(0,0,0,0.1)",
+    smallComponent: (mode) =>
+      mode === "dark"
+        ? "inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)"
+        : "inset 0 1px 1px rgba(255, 255, 255, 0.8), inset 0 -1px 1px rgba(0,0,0,0.1)",
+  },
+  radii: {
+    card: "28px",
+    button: "24px",
+    container: "32px",
+  },
+};
+
+/**
+ * Refined CTA Button & interactive element styles
+ * Top-only reflection style with high-contrast monochrome CTA text
+ */
+export const monochromeButtonSx = (mode) => ({
+  borderRadius: "24px",
+  backgroundColor: mode === "dark" ? "#ffffff" : "#000000",
+  color: mode === "dark" ? "#000000" : "#ffffff",
+  fontWeight: 700,
+  textTransform: "none",
+  backdropFilter: "blur(20px)",
+  boxShadow:
+    mode === "dark"
+      ? "inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)"
+      : "inset 0 1px 1px rgba(255,255,255,0.8), inset 0 -1px 1px rgba(0,0,0,0.1)",
+  "&:hover": {
+    opacity: 0.9,
+  },
+});
+
 

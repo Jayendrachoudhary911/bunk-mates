@@ -11,7 +11,8 @@ import {
   Button,
 } from "@mui/material";
 import { LocationOn, AccessTime } from "../../icons";
-import { designTokens, glass, cardHover, ctaButtonSx } from "../../theme/designSystem";
+import { designTokens, glass, cardHover } from "../../theme/designSystem";
+import { isValidImageUrl } from "../../utils/uiHelpers";
 
 export default function YourTrips({
   myTrips,
@@ -130,18 +131,21 @@ export default function YourTrips({
                         ...cardHover,
 
                         // Transparent image layer
-                        "&::after": (tripGroupsMap[tripInfo.id]?.iconURL || tripInfo.iconURL || tripInfo.coverImage)
-                          ? {
-                              content: '""',
-                              position: "absolute",
-                              inset: 0,
-                              backgroundImage: `url(${tripGroupsMap[tripInfo.id]?.iconURL || tripInfo.iconURL || tripInfo.coverImage})`,
-                              backgroundSize: "cover",
-                              backgroundPosition: "center",
-                              opacity: 0.18, // <-- image transparency
-                              zIndex: 0,
-                            }
-                          : {},
+                        "&::after": (() => {
+                          const imgCandidate = tripGroupsMap[tripInfo.id]?.iconURL || tripInfo.iconURL || tripInfo.coverImage;
+                          return isValidImageUrl(imgCandidate)
+                            ? {
+                                content: '""',
+                                position: "absolute",
+                                inset: 0,
+                                backgroundImage: `url(${imgCandidate})`,
+                                backgroundSize: "cover",
+                                backgroundPosition: "center",
+                                opacity: 0.18,
+                                zIndex: 0,
+                              }
+                            : {};
+                        })(),
 
                         // Dark overlay
                         "&::before": {
@@ -208,20 +212,27 @@ export default function YourTrips({
                               {tripInfo?.location || "Unknown"}
                             </Typography>
 
-                            {(tripInfo?.startDate || tripInfo?.date) && (
-                              <Typography
-                                variant="body2"
-                                sx={{
-                                  color: "rgba(255,255,255,0.7)",
-                                  display: "flex",
-                                  alignItems: "center",
-                                  mt: 0.3,
-                                }}
-                              >
-                                <AccessTime sx={{ fontSize: 16, mr: 0.7, flexShrink: 0 }} />
-                                {tripInfo?.startDate || "?"} → {tripInfo?.date || "?"}
-                              </Typography>
-                            )}
+{(tripInfo?.startDate || tripInfo?.date) && (
+  <Typography
+    variant="body2"
+    sx={{
+      color: "rgba(255,255,255,0.7)",
+      display: "flex",
+      alignItems: "center",
+      mt: 0.3,
+    }}
+  >
+    <AccessTime sx={{ fontSize: 16, mr: 0.7, flexShrink: 0 }} />
+    {/* 👇 FIX: Format the dates safely to strings */}
+    {tripInfo?.startDate instanceof Date 
+      ? tripInfo.startDate.toLocaleDateString() 
+      : tripInfo?.startDate || "?"} 
+    {" → "} 
+    {tripInfo?.date instanceof Date 
+      ? tripInfo.date.toLocaleDateString() 
+      : tripInfo?.date || "?"}
+  </Typography>
+)}
                           </Box>
 
                           {/* Avatar Group */}

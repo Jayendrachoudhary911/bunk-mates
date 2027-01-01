@@ -9,7 +9,6 @@ import {
   ListItemAvatar,
   Avatar,
   ListItemText,
-  Divider,
   Typography,
   CircularProgress,
   Paper,
@@ -35,6 +34,7 @@ import {
   Clear as ClearIcon,
   Refresh as RefreshIcon,
   ArrowForwardIos as ArrowForwardIosIcon,
+  Share as ShareIcon,
 } from "../icons";
 import { motion, AnimatePresence } from "framer-motion";
 import useUniversalSearch from "../hooks/useUniversalSearch";
@@ -42,17 +42,10 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useThemeToggle } from "../contexts/ThemeToggleContext";
 import { useBackButtonClose } from "../hooks/useBackButtonClose";
 import { getTheme } from "../theme";
+import UniversalShareToChatDialog from "../components/chats_components/UniversalShareToChatDialog";
 import {
   designTokens,
   glass,
-  cardHover,
-  drawerPaperSx,
-  drawerBackdropSx,
-  drawerHandleSx,
-  searchFieldSx,
-  filterChipSx,
-  toggleGroupSx,
-  DrawerHandle,
   glassPanelSx,
 } from "../theme/designSystem";
 import {
@@ -65,8 +58,6 @@ import {
   addDoc,
 } from "firebase/firestore";
 import { db, auth } from "../firebase";
-import { useCreateTripDrawer } from "../hooks/useCreateTripDrawer";
-import CreateTripDrawer from "../components/trips_components/CreateDrawer";
 
 // Modular utilities and AI Services
 import {
@@ -107,9 +98,19 @@ export default function SearchPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [q, setQ] = useState("");
-  const [committedQuery, setCommittedQuery] = useState("");
-  const [isCommitted, setIsCommitted] = useState(false);
+  const initialUrlQuery = searchParams.get("q") || searchParams.get("query") || "";
+  const [q, setQ] = useState(initialUrlQuery);
+  const [committedQuery, setCommittedQuery] = useState(initialUrlQuery);
+  const [isCommitted, setIsCommitted] = useState(Boolean(initialUrlQuery));
+
+  useEffect(() => {
+    const urlQ = searchParams.get("q") || searchParams.get("query");
+    if (urlQ && urlQ !== committedQuery) {
+      setQ(urlQ);
+      setCommittedQuery(urlQ);
+      setIsCommitted(true);
+    }
+  }, [searchParams, committedQuery]);
   const [aiSummary, setAiSummary] = useState(null);
   const [isAiSummaryLoading, setIsAiSummaryLoading] = useState(false);
   const [tab, setTab] = useState("all");
@@ -117,6 +118,15 @@ export default function SearchPage() {
   const [selectedItem, setSelectedItem] = useState(null);
   const [drawerContentType, setDrawerContentType] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [shareItemType, setShareItemType] = useState("trip");
+  const [shareItemData, setShareItemData] = useState({});
+
+  const handleOpenShare = (type, item) => {
+    setShareItemType(type);
+    setShareItemData(item);
+    setShareDialogOpen(true);
+  };
 
 
   // Close drawer and clean URL search params without clearing search query or results
@@ -180,10 +190,11 @@ export default function SearchPage() {
         setDrawerContentType(null);
       }, 300);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]); // Removed `drawerOpen` from dependency array to prevent immediate close loop
 
   const [isInitialLoading, setIsInitialLoading] = useState(true);
-  const [currentUser, setCurrentUser] = useState(null);
+  const [, setCurrentUser] = useState(null);
 
   const [fetchedAllUsers, setFetchedAllUsers] = useState([]);
   const [isFetchingAllUsers, setIsFetchingAllUsers] = useState(true);
@@ -433,23 +444,7 @@ export default function SearchPage() {
     });
   };
 
-  const {
-    createDialogOpen,
-    step,
-    setStep,
-    newTrip,
-    setNewTrip,
-    selectedMembers,
-    setSelectedMembers,
-    openDrawerWithPrefill,
-    closeDrawer: closeTripDrawer,
-    handleNext,
-    handleBack,
-    handleCreateTrip,
-    isFetchingLocation,
-    createdTripDetails,
-    setCreatedTripDetails,
-  } = useCreateTripDrawer();
+
 
   const [aiResults, setAiResults] = useState([]);
   const [isAiLoading, setIsAiLoading] = useState(false);
@@ -554,15 +549,19 @@ export default function SearchPage() {
     const today = new Date();
     const endDate = new Date(today.getTime() + (rec.durationDays || 3) * 24 * 60 * 60 * 1000);
 
-    openDrawerWithPrefill({
-      name: rec.name || `${rec.from || "Origin"} to ${rec.to || "Destination"}`,
-      from: rec.from || userLocation || "",
-      to: rec.to || "",
-      location: rec.to ? `${rec.from ? rec.from + " → " : ""}${rec.to}` : "Destination",
-      startDate: today.toISOString().slice(0, 10),
-      endDate: endDate.toISOString().slice(0, 10),
-      budget: rec.budget ? rec.budget.toString() : "",
-      description: rec.description || "",
+    navigate("/trips/create", {
+      state: {
+        prefill: {
+          name: rec.name || `${rec.from || "Origin"} to ${rec.to || "Destination"}`,
+          from: rec.from || userLocation || "",
+          to: rec.to || "",
+          location: rec.to ? `${rec.from ? rec.from + " → " : ""}${rec.to}` : "Destination",
+          startDate: today.toISOString().slice(0, 10),
+          endDate: endDate.toISOString().slice(0, 10),
+          budget: rec.budget ? rec.budget.toString() : "",
+          description: rec.description || "",
+        },
+      },
     });
   };
 
@@ -584,7 +583,6 @@ export default function SearchPage() {
   };
 
   useBackButtonClose(drawerOpen, closeDrawer);
-  useBackButtonClose(createDialogOpen, () => closeTripDrawer());
 
   useEffect(() => {
     const bottomBar = document.getElementById("bottom-nav");
@@ -1306,6 +1304,14 @@ export default function SearchPage() {
                 {visibility === "private" ? "Send Friend Request" : "Add Friend"}
               </Button>
             )}
+            <Button
+              variant="outlined"
+              startIcon={<ShareIcon />}
+              onClick={() => handleOpenShare("user", user)}
+              sx={{ borderRadius: 8, minWidth: 100, fontWeight: 700 }}
+            >
+              Share
+            </Button>
           </Stack>
         </Box>
       </Box>
@@ -1471,15 +1477,19 @@ export default function SearchPage() {
                   const today = new Date();
                   const endDate = new Date(today.getTime() + (placeAiGuide.recommendedDays || 3) * 24 * 60 * 60 * 1000);
                   closeDrawer();
-                  openDrawerWithPrefill({
-                    name: place.name || "",
-                    from: userLocation || "",
-                    to: `${place.city || ""}, ${place.state || ""}`.trim() || place.name,
-                    location: place.location || `${place.city || ""}, ${place.state || ""}`.trim(),
-                    startDate: today.toISOString().slice(0, 10),
-                    endDate: endDate.toISOString().slice(0, 10),
-                    budget: placeAiGuide.estimatedBudget ? placeAiGuide.estimatedBudget.toString() : "",
-                    description: `AI recommended trip to ${place.name}. Highlights: ${(placeAiGuide.topAttractions || []).join(", ")}.`,
+                  navigate("/trips/create", {
+                    state: {
+                      prefill: {
+                        name: place.name || "",
+                        from: userLocation || "",
+                        to: `${place.city || ""}, ${place.state || ""}`.trim() || place.name,
+                        location: place.location || `${place.city || ""}, ${place.state || ""}`.trim(),
+                        startDate: today.toISOString().slice(0, 10),
+                        endDate: endDate.toISOString().slice(0, 10),
+                        budget: placeAiGuide.estimatedBudget ? placeAiGuide.estimatedBudget.toString() : "",
+                        description: `AI recommended trip to ${place.name}. Highlights: ${(placeAiGuide.topAttractions || []).join(", ")}.`,
+                      },
+                    },
                   });
                 }}
                 sx={{
@@ -1574,12 +1584,20 @@ export default function SearchPage() {
 
         <Stack direction="row" spacing={1.5} justifyContent="space-between" sx={{ pt: 1 }}>
           <Button
-            fullWidth
             variant="outlined"
             onClick={closeDrawer}
-            sx={{ borderRadius: 8, borderColor: theme.palette.mode === "dark" ? "#555555" : "#cccccc", color: "text.primary", px: 3, fontWeight: 700 }}
+            sx={{ borderRadius: 8, borderColor: theme.palette.mode === "dark" ? "#555555" : "#cccccc", color: "text.primary", px: 2, fontWeight: 700 }}
           >
             Close
+          </Button>
+
+          <Button
+            variant="outlined"
+            startIcon={<ShareIcon />}
+            onClick={() => handleOpenShare("place", place)}
+            sx={{ borderRadius: 8, px: 2, fontWeight: 700 }}
+          >
+            Share
           </Button>
 
           <Button
@@ -1589,15 +1607,19 @@ export default function SearchPage() {
               const today = new Date();
               const plus2 = new Date(today.getTime() + 2 * 24 * 60 * 60 * 1000);
 
-              openDrawerWithPrefill({
-                name: place.name || "",
-                from: userLocation || "",
-                to: `${place.city || ""}, ${place.state || ""}`.trim(),
-                location:
-                  place.location ||
-                  `${place.city || ""}, ${place.state || ""}`.trim(),
-                startDate: today.toISOString().slice(0, 10),
-                endDate: plus2.toISOString().slice(0, 10),
+              navigate("/trips/create", {
+                state: {
+                  prefill: {
+                    name: place.name || "",
+                    from: userLocation || "",
+                    to: `${place.city || ""}, ${place.state || ""}`.trim(),
+                    location:
+                      place.location ||
+                      `${place.city || ""}, ${place.state || ""}`.trim(),
+                    startDate: today.toISOString().slice(0, 10),
+                    endDate: plus2.toISOString().slice(0, 10),
+                  },
+                },
               });
             }}
             sx={{
@@ -1826,12 +1848,20 @@ export default function SearchPage() {
 
         <Stack direction="row" spacing={1.5} justifyContent="space-between">
           <Button
-            fullWidth
             variant="outlined"
             onClick={closeDrawer}
-            sx={{ borderRadius: 8, borderColor: mode === "dark" ? "#555" : "#ccc", color: "text.primary", fontWeight: 700, px: 3 }}
+            sx={{ borderRadius: 8, borderColor: mode === "dark" ? "#555" : "#ccc", color: "text.primary", fontWeight: 700, px: 2 }}
           >
             Close
+          </Button>
+
+          <Button
+            variant="outlined"
+            startIcon={<ShareIcon />}
+            onClick={() => handleOpenShare("trip", trip)}
+            sx={{ borderRadius: 8, px: 2, fontWeight: 700 }}
+          >
+            Share
           </Button>
 
           <Button
@@ -1840,15 +1870,19 @@ export default function SearchPage() {
             startIcon={<FlightTakeoffIcon />}
             onClick={() => {
               closeDrawer();
-              openDrawerWithPrefill({
-                name: trip.name || trip.title || `Trip to ${trip.to || trip.location || trip.place || "Destination"}`,
-                from: trip.from || userLocation || "",
-                to: trip.to || trip.location || trip.place || "",
-                location: trip.to || trip.location || trip.place || "",
-                startDate: today.toISOString().slice(0, 10),
-                endDate: endDate.toISOString().slice(0, 10),
-                budget: trip.budget ? trip.budget.toString() : "",
-                description: trip.description || `AI trip itinerary to ${trip.to || trip.location || trip.place}`,
+              navigate("/trips/create", {
+                state: {
+                  prefill: {
+                    name: trip.name || trip.title || `Trip to ${trip.to || trip.location || trip.place || "Destination"}`,
+                    from: trip.from || userLocation || "",
+                    to: trip.to || trip.location || trip.place || "",
+                    location: trip.to || trip.location || trip.place || "",
+                    startDate: today.toISOString().slice(0, 10),
+                    endDate: endDate.toISOString().slice(0, 10),
+                    budget: trip.budget ? trip.budget.toString() : "",
+                    description: trip.description || `AI trip itinerary to ${trip.to || trip.location || trip.place}`,
+                  },
+                },
               });
             }}
             sx={{
@@ -2688,13 +2722,31 @@ export default function SearchPage() {
                                                 ) : (
                                                   <Box />
                                                 )}
-                                                <Button
-                                                  size="small"
-                                                  endIcon={<ArrowForwardIosIcon sx={{ fontSize: 12 }} />}
-                                                  sx={{ textTransform: "none", fontWeight: 700, color: "#a855f7" }}
-                                                >
-                                                  View Place Details
-                                                </Button>
+                                                <Stack direction="row" spacing={1} alignItems="center">
+                                                  <IconButton
+                                                    size="small"
+                                                    onClick={(e) => {
+                                                      e.stopPropagation();
+                                                      handleOpenShare("place", place);
+                                                    }}
+                                                    sx={{
+                                                      p: 0.75,
+                                                      bgcolor: alpha(theme.palette.primary.main, 0.1),
+                                                      color: theme.palette.primary.main,
+                                                      "&:hover": { bgcolor: alpha(theme.palette.primary.main, 0.2) },
+                                                    }}
+                                                    title="Share Place to Chat"
+                                                  >
+                                                    <ShareIcon sx={{ fontSize: 16 }} />
+                                                  </IconButton>
+                                                  <Button
+                                                    size="small"
+                                                    endIcon={<ArrowForwardIosIcon sx={{ fontSize: 12 }} />}
+                                                    sx={{ textTransform: "none", fontWeight: 700, color: "#a855f7" }}
+                                                  >
+                                                    View Place Details
+                                                  </Button>
+                                                </Stack>
                                               </Stack>
                                             </Box>
                                           </Stack>
@@ -2726,7 +2778,26 @@ export default function SearchPage() {
                                         }}
                                         onClick={() => handleItemClick(group.key, item)}
                                       >
-                                        <ListItem>
+                                        <ListItem
+                                          secondaryAction={
+                                            <IconButton
+                                              edge="end"
+                                              size="small"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                const detectedType = group.key === "users" ? "user" : group.key === "trips" ? "trip" : group.key === "notes" ? "note" : "place";
+                                                handleOpenShare(detectedType, item);
+                                              }}
+                                              sx={{
+                                                color: "text.secondary",
+                                                "&:hover": { color: theme.palette.primary.main, bgcolor: alpha(theme.palette.primary.main, 0.1) },
+                                              }}
+                                              title="Share to Chat"
+                                            >
+                                              <ShareIcon fontSize="small" />
+                                            </IconButton>
+                                          }
+                                        >
                                           <ListItemAvatar>
                                             <Avatar
                                               src={
@@ -2820,24 +2891,13 @@ export default function SearchPage() {
         )}
       </SwipeableDrawer>
 
-      <CreateTripDrawer
-        createDialogOpen={createDialogOpen}
-        closeDrawer={closeTripDrawer}
-        step={step}
-        setStep={setStep}
-        newTrip={newTrip}
-        setNewTrip={setNewTrip}
-        selectedMembers={selectedMembers}
-        setSelectedMembers={setSelectedMembers}
-        handleNext={handleNext}
-        handleBack={handleBack}
-        handleCreateTrip={handleCreateTrip}
-        isFetchingLocation={isFetchingLocation}
-        createdTripDetails={createdTripDetails}
-        setCreatedTripDetails={setCreatedTripDetails}
-        user={currentUser || auth.currentUser}
-        db={db}
-        mode={mode}
+      <UniversalShareToChatDialog
+        open={shareDialogOpen}
+        onClose={() => setShareDialogOpen(false)}
+        itemType={shareItemType}
+        itemData={shareItemData || {}}
+        currentUser={auth.currentUser}
+        effectiveChatTheme={mode === "dark" ? "dark" : "light"}
       />
     </Box>
   );

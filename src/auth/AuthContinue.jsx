@@ -1,9 +1,10 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, Button, Typography, Stack, Avatar } from "@mui/material";
+import { Box, Button, Typography, Stack, Avatar, alpha } from "@mui/material";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { motion } from "framer-motion";
-import { useAuth } from "../hooks/useAuth";
+import { useUser } from "../contexts/UserContext";
+import { auth } from "../firebase";
 import { useUserRealtime } from "../hooks/useUserRealtime";
 
 const containerVariants = {
@@ -38,20 +39,29 @@ const itemVariants = {
 
 export default function AuthContinue({ haptic, activeTheme }) {
   const navigate = useNavigate();
-  const { user: currentUser } = useAuth();
+  const { user: contextUser, loading: authLoading } = useUser();
+  const currentUser = contextUser || auth.currentUser;
   const userDoc = useUserRealtime();
 
+  React.useEffect(() => {
+    if (!authLoading && !currentUser) {
+      navigate("/auth/welcome", { replace: true });
+    }
+  }, [currentUser, authLoading, navigate]);
+
   const primaryBg = activeTheme?.light?.bg || "#D7E3FF";
-  const primaryText = activeTheme?.light?.text || "#001B3F";
   const accentColor = activeTheme?.accent || "#88b7f0";
 
   const displayName =
-    userDoc?.name || currentUser?.displayName || "Original Bunker";
+    userDoc?.name ||
+    currentUser?.displayName ||
+    sessionStorage.getItem("bunkmates_user_name") ||
+    "Original Bunker";
   const displayEmail = currentUser?.email || "user@bunkmates.com";
   const avatarUrl =
     userDoc?.photoURL ||
     currentUser?.photoURL ||
-    `https://api.dicebear.com/9.x/glass/svg?seed=${currentUser?.uid || "avatar"}&radius=50`;
+    `https://api.dicebear.com/9.x/glass/svg?seed=${currentUser?.uid || displayName || "avatar"}&radius=50`;
 
   return (
     <motion.div
@@ -62,10 +72,10 @@ export default function AuthContinue({ haptic, activeTheme }) {
       style={{ width: "100%" }}
     >
       <Stack
-        spacing={3}
+        spacing={2.5}
         alignItems="center"
         textAlign="center"
-        sx={{ py: { xs: 4, sm: 3 } }}
+        sx={{ py: { xs: 1.5, sm: 2.5 } }}
       >
         {/* Glowing Orb / Avatar with floating animation */}
         <motion.div
@@ -74,33 +84,34 @@ export default function AuthContinue({ haptic, activeTheme }) {
           transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
         >
           <Box sx={{ position: "relative" }}>
-            {currentUser?.photoURL ? (
-              <Avatar
-                src={avatarUrl}
-                alt={displayName}
-                sx={{
-                  width: 96,
-                  height: 96,
-                  border: `0px solid ${accentColor}`,
-                }}
-              />
-            ) : (
-              <Box
-                className="auth-glowing-sphere"
-                sx={{
-                  width: 96,
-                  height: 96,
-                  borderRadius: "50%",
-                  border: `2px solid ${accentColor}80`,
-                }}
-              />
-            )}
+            <Avatar
+              src={avatarUrl}
+              alt={displayName}
+              sx={{
+                width: 116,
+                height: 116,
+                border: `0px solid ${accentColor}`,
+                boxShadow: `0 0 28px ${accentColor}55`,
+              }}
+            />
           </Box>
         </motion.div>
 
         {/* User Welcome message */}
         <motion.div variants={itemVariants}>
           <Box>
+            <Typography
+              sx={{
+                fontSize: "0.75rem",
+                fontWeight: 800,
+                letterSpacing: "0.15em",
+                textTransform: "uppercase",
+                color: "rgba(255, 255, 255, 0.65)",
+                mb: 0.5,
+              }}
+            >
+              WELCOME TO BUNKMATES
+            </Typography>
             <Typography
               sx={{
                 fontSize: { xs: "1.45rem", sm: "1.65rem" },
@@ -166,26 +177,28 @@ export default function AuthContinue({ haptic, activeTheme }) {
             endIcon={<ArrowForwardIcon sx={{ fontSize: 18 }} />}
             onClick={() => {
               if (haptic) haptic(20);
-              navigate("/");
+              sessionStorage.removeItem("bunkmates_auth_welcome");
+              sessionStorage.removeItem("bunkmates_user_name");
+              navigate("/", { replace: true });
             }}
             sx={{
               backgroundColor: primaryBg,
-              color: primaryText,
+              color: "#000000",
               borderRadius: "28px",
               py: 1.5,
               fontWeight: 800,
               fontSize: "0.92rem",
               letterSpacing: "0.03em",
               textTransform: "none",
-              boxShadow: `0 4px 18px ${primaryBg}35`,
-              transition: "background-color 0.3s ease, box-shadow 0.3s ease",
+              boxShadow: "0 4px 18px rgba(255, 255, 255, 0.25)",
+              transition: "background-color 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease",
               "&:hover": {
-                backgroundColor: accentColor,
-                boxShadow: `0 6px 24px ${accentColor}55`,
+                backgroundColor: alpha(primaryBg, 0.9),
+                boxShadow: "0 6px 24px rgba(255, 255, 255, 0.35)",
               },
             }}
           >
-            Let's Plan a Bunk
+            Continue
           </Button>
         </motion.div>
       </Stack>

@@ -10,6 +10,7 @@ import {
   Alert,
   Avatar,
   Chip,
+  alpha
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
@@ -103,7 +104,6 @@ export default function AuthForgotPassword({ haptic, activeTheme }) {
   const [isBlocked, setIsBlocked] = useState(false);
 
   const primaryBg = activeTheme?.light?.bg || "#D7E3FF";
-  const primaryText = activeTheme?.light?.text || "#001B3F";
   const accentColor = activeTheme?.accent || "#88b7f0";
 
   const searchTimeoutRef = useRef(null);
@@ -591,25 +591,25 @@ export default function AuthForgotPassword({ haptic, activeTheme }) {
               fullWidth
               sx={{
                 backgroundColor: requestSent ? "rgba(74, 222, 128, 0.2)" : primaryBg,
-                color: requestSent ? "#4ade80" : primaryText,
+                color: requestSent ? "#4ade80" : "#000000",
                 border: requestSent ? "1px solid rgba(74, 222, 128, 0.4)" : "none",
                 borderRadius: "28px",
                 py: 1.4,
                 fontWeight: 800,
                 fontSize: "0.85rem",
                 letterSpacing: "0.05em",
-                boxShadow: requestSent ? "none" : `0 4px 14px ${primaryBg}30`,
+                boxShadow: requestSent ? "none" : "0 4px 14px rgba(255, 255, 255, 0.25)",
                 transition: "all 0.25s ease",
                 "&:hover": {
                   backgroundColor: requestSent
                     ? "rgba(74, 222, 128, 0.25)"
-                    : accentColor,
-                  boxShadow: requestSent ? "none" : `0 6px 20px ${accentColor}50`,
+                    : alpha(primaryBg, 0.9),
+                  boxShadow: requestSent ? "none" : "0 6px 20px rgba(255, 255, 255, 0.35)",
                 },
               }}
             >
               {loading ? (
-                <CircularProgress size={20} sx={{ color: primaryText }} />
+                <CircularProgress size={20} sx={{ color: "#000000" }} />
               ) : requestSent ? (
                 <Box display="flex" alignItems="center" gap={1}>
                   <CheckCircleOutlineIcon sx={{ fontSize: 18 }} />

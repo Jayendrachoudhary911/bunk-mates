@@ -7,7 +7,6 @@ import {
   Typography,
   TextField,
   Button,
-  Paper,
   CircularProgress,
   Dialog,
   DialogTitle,
@@ -21,8 +20,6 @@ import {
   Stack,
   IconButton,
   ThemeProvider,
-  keyframes,
-  createTheme,
   InputAdornment,
   MenuItem,
   Menu,
@@ -58,25 +55,11 @@ import { doc, getDoc, setDoc, query, collection, where, getDocs } from "firebase
 import { db } from "../firebase"; // Your Firebase config export
 import { getAuth, onAuthStateChanged } from "firebase/auth";
 import { motion, AnimatePresence } from "framer-motion";
-import { useSettings } from "../contexts/SettingsContext";
 import { useThemeToggle } from "../contexts/ThemeToggleContext";
 import { getTheme } from "../theme";
-import {
-  designTokens,
-  glass,
-  cardHover,
-  drawerPaperSx,
-  drawerBackdropSx,
-  drawerHandleSx,
-  searchFieldSx,
-  ctaButtonSx,
-  filterChipSx,
-  DrawerHandle,
-} from "../theme/designSystem";
 
 import ProfilePic from "../components/Profile";
 import BetaAccessGuard from "../components/BetaAccessGuard";
-import DeviceGuard from "../components/DeviceGuard";
 import { useBackButtonClose } from "../hooks/useBackButtonClose";
 
 function setCookie(name, value, days = 7) {
@@ -1483,12 +1466,7 @@ const BudgetManager = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [cardView, setCardViewState] = useState(getViewType());
-  // Drawer states
-  const [budgets, setBudgets] = useState([]); // Main state
-  const [editData, setEditData] = useState({ name: "", category: "", amount: 0 }); // initial empty
   const [aboutDrawerOpen, setAboutDrawerOpen] = useState(false);
-  const [selectedBudgetIndex, setSelectedBudgetIndex] = useState(null);
-  const { settings } = useSettings();
 
   const location = useLocation();
   const params = new URLSearchParams(location.search);
@@ -1510,23 +1488,7 @@ const expdrawerFlag = params.get("expdrawer") === "true";
   useBackButtonClose(drawerOpen, () => setDrawerOpen(false));
   useBackButtonClose(ExpdrawerOpen, () => setExpDrawerOpen(false));
 
-  const { weather, setWeather, weatherLoading, setWeatherLoading } = useWeather();
-
-  const accentColor = settings.autoAccent && weather
-  ? (weatherColors[weather.main] || weatherColors.Default)
-  : (settings.accent === "default" ? "#f9971f" : settings.accent);
-
-const dynamicTheme = createTheme({
-  palette: {
-    mode: settings.theme,
-    primary: {
-      main: accentColor,
-      contrastText: "#000",
-    },
-    // ...rest of your palette
-  },
-  // ...rest of your theme
-});
+  const { weather, setWeather } = useWeather();
 
   const buttonWeatherBg =
   weather && weatherColors[weather.main]
@@ -1719,15 +1681,6 @@ useEffect(() => {
   };
 
 
-const handleOpenExpDrawer = (index) => {
-  setAddDrawerOpen(false);
-  setExpDrawerOpen(true);
-  // Update the URL query params for index and expdrawer
-  const params = new URLSearchParams(window.location.search);
-  params.set("index", index);
-  params.set("expdrawer", "true");
-  window.history.replaceState({}, '', `${window.location.pathname}?${params}`);
-};
 
 
   // Calculate current balance for selected budget item
@@ -1935,7 +1888,6 @@ const canEditExpenses = (() => {
 
   return (
     <ThemeProvider theme={theme}>
-      <DeviceGuard>
               <BetaAccessGuard>
       <Box
         sx={{
@@ -1967,7 +1919,6 @@ const canEditExpenses = (() => {
                 onClick={goBack}
                 sx={{
                     mr: 2,
-                    width: '30px',
                     fontSize: 3,
                     borderRadius: 8,
                     height: '50px',
@@ -2923,7 +2874,6 @@ const canEditExpenses = (() => {
         </Fab>
 </Grid>      
       </BetaAccessGuard>
-      </DeviceGuard>
     </ThemeProvider>
   );
 };

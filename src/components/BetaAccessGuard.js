@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import {
   Box,
   Typography,
-  CircularProgress,
   Button,
   Paper,
   Fade,
@@ -12,30 +11,24 @@ import {
   GlobalStyles,
   SwipeableDrawer,
   IconButton,
-  Divider,
-  keyframes 
+  Divider
 } from "@mui/material";
 import { 
-  LockOutlined, 
   ChevronRight,
 } from "../icons";
-import { Info, X, ShieldCheck, Zap, Users, Compass, MapPin, Stars, Mountain, Plane, Camera, Tent, } from "lucide-react";
+import { X, ShieldCheck, Zap, Users, Compass, MapPin, Stars, Mountain, Plane, Camera, Tent, } from "lucide-react";
 import { ThemeProvider } from "@mui/material/styles";
 import { auth, db } from "../firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { useThemeToggle } from "../contexts/ThemeToggleContext";
 import { getTheme } from "../theme";
+import ChatListSkeleton from "./chats_components/ChatListSkeleton";
 
 const ALLOWED_USER_TYPES = ["Beta", "Dev Beta"];
 
-const orbit = keyframes`
-  0% { transform: rotate(0deg) translateX(15px) rotate(0deg); opacity: 0.5; }
-  50% { opacity: 1; }
-  100% { transform: rotate(360deg) translateX(15px) rotate(-360deg); opacity: 0.5; }
-`;
 
-export default function BetaAccessGuard({ children }) {
+export default function BetaAccessGuard({ children, fallback = null }) {
   const { mode, accent } = useThemeToggle();
   const theme = getTheme(mode, accent);
   
@@ -73,10 +66,17 @@ export default function BetaAccessGuard({ children }) {
   const toggleDrawer = (open) => () => setDrawerOpen(open);
 
   if (loading) {
+    if (fallback) {
+      return (
+        <ThemeProvider theme={theme}>
+          {fallback}
+        </ThemeProvider>
+      );
+    }
     return (
       <ThemeProvider theme={theme}>
-        <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh", bgcolor: "background.default" }}>
-          <CircularProgress size={24} thickness={2} sx={{ color: "text.primary" }} />
+        <Box sx={{ width: "100%", maxWidth: 900, mx: "auto", px: { xs: 2, sm: 2.5 }, pt: 2 }}>
+          <ChatListSkeleton count={7} isDark={mode === "dark"} />
         </Box>
       </ThemeProvider>
     );
@@ -182,7 +182,13 @@ export default function BetaAccessGuard({ children }) {
                         variant="text"
                         fullWidth
                         onClick={toggleDrawer(true)}
-                        sx={{ color: "text.secondary", fontWeight: 600, py: 1.5 }}
+                        sx={{ 
+                          fontWeight: 600, py: 1.5,
+                          bgcolor: mode === "dark" ? "#f1f1f111" : "#0c0c0c11",
+                          color: mode === "dark" ? "#ffffff" : "#000000",
+                          backdropFilter: "blur(10px)",
+                          boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)',
+                        }}
                       >
                         Log Entry Details
                       </Button>

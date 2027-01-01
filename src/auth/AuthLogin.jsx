@@ -11,12 +11,17 @@ import {
   IconButton,
   InputAdornment,
   Link,
+  alpha
 } from "@mui/material";
 import MailOutlineIcon from "@mui/icons-material/MailOutline";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
+import QrCode2Icon from "@mui/icons-material/QrCode2";
 import { motion, AnimatePresence } from "framer-motion";
 import { GoogleColoredIcon } from "./AuthWelcome";
+import QrLoginPanel from "../components/auth/QrLoginPanel";
+import { auth, db } from "../firebase";
+import { doc, setDoc } from "firebase/firestore";
 
 const smoothEase = [0.16, 1, 0.3, 1];
 
@@ -60,10 +65,26 @@ export default function AuthLogin({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showQrLogin, setShowQrLogin] = useState(false);
 
   const primaryBg = activeTheme?.light?.bg || "#D7E3FF";
-  const primaryText = activeTheme?.light?.text || "#001B3F";
   const accentColor = activeTheme?.accent || "#88b7f0";
+
+  const handleQrSuccess = async (authenticatedUser) => {
+    try {
+      sessionStorage.setItem("bunkmates_auth_welcome", "true");
+      if (authenticatedUser?.uid) {
+        // Preserve user profile, update only non-destructive lastLogin metadata
+        await setDoc(
+          doc(db, "users", authenticatedUser.uid),
+          { lastLogin: new Date().toISOString() },
+          { merge: true }
+        ).catch((err) => console.warn("Could not update lastLogin metadata:", err));
+      }
+    } finally {
+      navigate("/auth/continue");
+    }
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -100,6 +121,17 @@ export default function AuthLogin({
       opacity: 1,
     },
   };
+
+  if (showQrLogin) {
+    return (
+      <QrLoginPanel
+        onSuccess={handleQrSuccess}
+        onBackToConventional={() => setShowQrLogin(false)}
+        activeTheme={activeTheme}
+        haptic={haptic}
+      />
+    );
+  }
 
   return (
     <motion.div
@@ -394,25 +426,61 @@ export default function AuthLogin({
               fullWidth
               sx={{
                 backgroundColor: primaryBg,
-                color: primaryText,
+                color: "#000000",
                 borderRadius: "28px",
                 py: 1.35,
                 fontWeight: 800,
                 fontSize: "0.85rem",
                 letterSpacing: "0.05em",
-                boxShadow: `0 4px 18px ${primaryBg}35`,
+                boxShadow: "0 4px 18px rgba(255, 255, 255, 0.09)",
                 transition: "background-color 0.25s ease, box-shadow 0.25s ease",
                 "&:hover": {
-                  backgroundColor: accentColor,
-                  boxShadow: `0 6px 24px ${accentColor}55`,
+                  backgroundColor: alpha(primaryBg, 0.9),
+                  boxShadow: "0 6px 24px rgba(255, 255, 255, 0.16)",
                 },
               }}
             >
               {loading ? (
-                <CircularProgress size={20} sx={{ color: primaryText }} />
+                <CircularProgress size={20} sx={{ color: "#000000" }} />
               ) : (
                 "LOGIN"
               )}
+            </Button>
+          </motion.div>
+
+          {/* CONTINUE WITH GOOGLE */}
+          <motion.div
+            variants={itemVariants}
+            whileHover={{ scale: 1.015 }}
+            whileTap={{ scale: 0.985 }}
+            style={{ willChange: "transform" }}
+          >
+            <Button
+              fullWidth
+              onClick={() => {
+                if (haptic) haptic(15);
+                if (onGoogleLogin) onGoogleLogin();
+              }}
+              disabled={loading}
+              sx={{
+                backgroundColor: "#ffffff11",
+                color: "#ffffff",
+                boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.11), 0 1px 0px rgba(0,0,0,0.1)',
+                borderRadius: "28px",
+                py: 1.25,
+                fontWeight: 800,
+                fontSize: "0.82rem",
+                textTransform: "uppercase",
+                letterSpacing: "0.04em",
+                transition: "background-color 0.25s ease, box-shadow 0.25s ease",
+                "&:hover": {
+                  borderColor: "rgba(255, 255, 255, 0.6)",
+                  backgroundColor: "rgba(255, 255, 255, 0.08)",
+                },
+              }}
+            >
+              <GoogleColoredIcon />
+              Continue with Google
             </Button>
           </motion.div>
 
@@ -469,41 +537,6 @@ export default function AuthLogin({
             </Button>
           </motion.div>
 
-          {/* CONTINUE WITH GOOGLE */}
-          <motion.div
-            variants={itemVariants}
-            whileHover={{ scale: 1.015 }}
-            whileTap={{ scale: 0.985 }}
-            style={{ willChange: "transform" }}
-          >
-            <Button
-              fullWidth
-              onClick={() => {
-                if (haptic) haptic(15);
-                if (onGoogleLogin) onGoogleLogin();
-              }}
-              disabled={loading}
-              sx={{
-                backgroundColor: primaryBg,
-                color: primaryText,
-                borderRadius: "28px",
-                py: 1.25,
-                fontWeight: 800,
-                fontSize: "0.82rem",
-                textTransform: "uppercase",
-                letterSpacing: "0.04em",
-                boxShadow: `0 4px 18px ${primaryBg}35`,
-                transition: "background-color 0.25s ease, box-shadow 0.25s ease",
-                "&:hover": {
-                  backgroundColor: accentColor,
-                  boxShadow: `0 6px 24px ${accentColor}55`,
-                },
-              }}
-            >
-              <GoogleColoredIcon />
-              Continue with Google
-            </Button>
-          </motion.div>
         </Stack>
       </Box>
     </motion.div>
