@@ -53,7 +53,7 @@ import RotatingSearchButton from "../components/home_components/RotatingSearchBu
 import FeaturedPlaces from "../components/home_components/FeaturedPlaces";
 import YourTripsHorizontalScroll from "../components/home_components/YourTripsHorizontalScroll";
 import ExplorePlacesGrid from "../components/home_components/ExplorePlacesGrid";
-import V3UpdateShowcase from "../components/home_components/V3UpdateShowcase";
+import V3UpdateShowcase, { V3UpdateReopenPill } from "../components/home_components/V3UpdateShowcase";
 import { drawerBackdropSx, drawerPaperSx, glassIconBtnSx, DrawerHandle } from "../theme/designSystem"; 
 
 const WEATHER_STORAGE_KEY = "bunkmate_weather";
@@ -195,6 +195,7 @@ const Home = () => {
 
   // Search & Filter state for the search component
   const [moreToolsOpen, setMoreToolsOpen] = useState(false);
+  const [v3DrawerOpen, setV3DrawerOpen] = useState(false);
 
   const [myTrips, setMyTrips] = useState([]);
   const [tripMembersMap, setTripMembersMap] = useState({});
@@ -1518,8 +1519,13 @@ const Home = () => {
                     my: 1,
                   }}
                 >
-                  {/* 0. BunkMates v3 Update Showcase (Permanently pinned after 1 Jan 2027 08:00 PM IST) */}
-                  <V3UpdateShowcase mode={mode} />
+                  {/* 0. BunkMates v3 Update Drawer Trigger (Pre-8PM closable drawer trigger; Fullscreen after 8PM) */}
+                  {!v3DrawerOpen && (
+                    <V3UpdateReopenPill
+                      mode={mode}
+                      onOpen={() => setV3DrawerOpen(true)}
+                    />
+                  )}
 
                   {/* 1. Search button instead of airbnb styled search */}
                   <RotatingSearchButton navigate={navigate} isDark={mode === "dark"} />
@@ -1634,8 +1640,13 @@ const Home = () => {
                           gap: 3.5,
                         }}
                       >
-                        {/* 0. BunkMates v3 Update Showcase (Permanently pinned after 1 Jan 2027 08:00 PM IST) */}
-                        <V3UpdateShowcase mode={mode} />
+                        {/* 0. BunkMates v3 Update Drawer Trigger (Pre-8PM closable drawer trigger; Fullscreen after 8PM) */}
+                        {!v3DrawerOpen && (
+                          <V3UpdateReopenPill
+                            mode={mode}
+                            onOpen={() => setV3DrawerOpen(true)}
+                          />
+                        )}
 
                         {/* 1. Airbnb Style Destination / Dates / Guests Search Bar */}
                         <AirbnbSearchBar mode={mode} navigate={navigate} />
@@ -1757,6 +1768,11 @@ const Home = () => {
           </Box>
         </Box>
 
+        <V3UpdateShowcase
+          mode={mode}
+          drawerOpen={v3DrawerOpen}
+          setDrawerOpen={setV3DrawerOpen}
+        />
 
       </BetaAccessGuard>
     </ThemeProvider>

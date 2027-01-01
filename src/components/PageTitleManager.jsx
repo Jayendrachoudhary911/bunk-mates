@@ -78,9 +78,6 @@ function resolvePageTitle(pathname, activeGroupName = null) {
   if (pathname === "/community") {
     return "Community";
   }
-  if (pathname === "/waitlist") {
-    return "Wishlist";
-  }
 
   // Profile & User
   if (pathname === "/profile") {

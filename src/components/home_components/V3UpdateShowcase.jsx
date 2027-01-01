@@ -1,156 +1,620 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Box,
   Typography,
   Button,
   Chip,
   Stack,
-  IconButton,
-  Collapse,
+  SwipeableDrawer,
+  GlobalStyles,
   alpha,
 } from "@mui/material";
-import { motion, AnimatePresence } from "framer-motion";
-import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
+import { motion } from "framer-motion";
 import ShopRoundedIcon from "@mui/icons-material/ShopRounded";
-import ArrowOutwardRoundedIcon from "@mui/icons-material/ArrowOutwardRounded";
-import FlightTakeoffRoundedIcon from "@mui/icons-material/FlightTakeoffRounded";
+import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
+import LayersRoundedIcon from "@mui/icons-material/LayersRounded";
 import ExploreRoundedIcon from "@mui/icons-material/ExploreRounded";
-import ForumRoundedIcon from "@mui/icons-material/ForumRounded";
-import PaymentsRoundedIcon from "@mui/icons-material/PaymentsRounded";
-import DashboardCustomizeRoundedIcon from "@mui/icons-material/DashboardCustomizeRounded";
-import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
-import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import ShieldRoundedIcon from "@mui/icons-material/ShieldRounded";
+import TimerOutlinedIcon from "@mui/icons-material/TimerOutlined";
 import VerifiedRoundedIcon from "@mui/icons-material/VerifiedRounded";
-import LockClockRoundedIcon from "@mui/icons-material/LockClockRounded";
 import { M3_EXPRESSIVE_PALETTE } from "../../theme/palette";
+import {
+  drawerBackdropSx,
+  drawerPaperSx,
+} from "../../theme/designSystem";
 
-// Permanent homepage lock timestamp: 1 Jan 2027, 08:00 PM IST (+05:30)
-export const V3_PERMANENT_STICK_TIMESTAMP = new Date("2027-01-01T20:00:00+05:30").getTime();
+// Permanent full-screen lock timestamp: 1 Jan 2027, 08:00 PM IST (+05:30)
+export const V3_PERMANENT_FULLSCREEN_TIMESTAMP = new Date(
+  "2027-01-01T20:00:00+05:30"
+).getTime();
 
 export const PLAY_STORE_URL =
   "https://play.google.com/store/apps/details?id=com.bm.bunkmate&pcampaignid=web_share";
 
-const DISMISS_SESSION_KEY = "bunkmates_v3_update_dismissed_pre8pm";
+const DISMISS_SESSION_KEY = "bunkmates_v3_drawer_closed_pre8pm";
 
-const BRAND_COLORS = [
-  M3_EXPRESSIVE_PALETTE.blue.accent,    // #88b7f0
-  M3_EXPRESSIVE_PALETTE.emerald.accent, // #8cefcb
-  M3_EXPRESSIVE_PALETTE.amber.accent,   // #f5d397
-  M3_EXPRESSIVE_PALETTE.orange.accent,  // #ffd6b4
-  M3_EXPRESSIVE_PALETTE.purple.accent,  // #c8b6ff
-];
-
-const FIVE_COLOR_GRADIENT =
-  "linear-gradient(135deg, #88b7f0 0%, #8cefcb 25%, #f5d397 52%, #ffd6b4 76%, #c8b6ff 100%)";
-
-const V3_HIGHLIGHTS = [
+// 3 Main Features
+const V3_FEATURES_GRID = [
   {
-    label: "Travel AI",
-    detail: "Groq • Gemini • Places",
+    title: "New v3 UI",
+    sub: "Frosted glass",
+    color: M3_EXPRESSIVE_PALETTE.blue.accent,
+    icon: LayersRoundedIcon,
+  },
+  {
+    title: "Travel AI",
+    sub: "Groq & Gemini",
     color: M3_EXPRESSIVE_PALETTE.purple.accent,
     icon: AutoAwesomeRoundedIcon,
   },
   {
-    label: "Trips & Calendar",
-    detail: "Sticky Strip & Role Settings",
-    color: M3_EXPRESSIVE_PALETTE.blue.accent,
-    icon: FlightTakeoffRoundedIcon,
-  },
-  {
-    label: "Explore & AQI",
-    detail: "CPCB Grid & 2x Places",
+    title: "Explore & Calls",
+    sub: "Maps, AQI & WebRTC",
     color: M3_EXPRESSIVE_PALETTE.emerald.accent,
     icon: ExploreRoundedIcon,
   },
-  {
-    label: "Chats & Calls",
-    detail: "E2EE Media & WebRTC Logs",
-    color: M3_EXPRESSIVE_PALETTE.amber.accent,
-    icon: ForumRoundedIcon,
-  },
-  {
-    label: "Quick Tiles",
-    detail: "Drag & Drop Controls",
-    color: M3_EXPRESSIVE_PALETTE.orange.accent,
-    icon: DashboardCustomizeRoundedIcon,
-  },
 ];
 
-function formatRemainingCountdown(ms) {
-  if (ms <= 0) return "00h 00m 00s";
-  const totalSec = Math.floor(ms / 1000);
-  const days = Math.floor(totalSec / 86400);
-  const hrs = Math.floor((totalSec % 86400) / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
-  const pad = (n) => String(n).padStart(2, "0");
-  if (days > 0) return `${days}d ${pad(hrs)}h ${pad(mins)}m`;
-  return `${pad(hrs)}h ${pad(mins)}m ${pad(secs)}s`;
-}
-
-// Custom multi-color v3 vector illustration (peaks + scenic dotted path + 5 brand waypoints + sparkles)
-function V3BrandTrailIllustration({ isDark }) {
+// Subtle flat-stroke vector background artwork (no gradients)
+function V3SubtleTrailArtwork({ isDark }) {
+  const lineColor = isDark ? "rgba(255, 255, 255, 0.07)" : "rgba(15, 23, 42, 0.07)";
   return (
     <Box
       aria-hidden="true"
       sx={{
         position: "absolute",
-        right: -10,
-        bottom: -8,
-        width: { xs: 195, sm: 250 },
-        height: { xs: 135, sm: 170 },
-        opacity: isDark ? 0.25 : 0.3,
+        right: -14,
+        bottom: 64,
+        width: 190,
+        height: 120,
         pointerEvents: "none",
         zIndex: 0,
       }}
     >
-      <svg viewBox="0 0 260 180" width="100%" height="100%" fill="none">
-        <defs>
-          <linearGradient id="bmV3TrailGrad" x1="0" y1="0" x2="260" y2="160" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#88b7f0" />
-            <stop offset="28%" stopColor="#8cefcb" />
-            <stop offset="56%" stopColor="#f5d397" />
-            <stop offset="80%" stopColor="#ffd6b4" />
-            <stop offset="100%" stopColor="#c8b6ff" />
-          </linearGradient>
-        </defs>
+      <svg viewBox="0 0 220 140" width="100%" height="100%" fill="none">
         <path
-          d="M15 168 L74 88 L112 130 L166 56 L246 168 Z"
-          fill="url(#bmV3TrailGrad)"
-          fillOpacity="0.18"
-        />
-        <path
-          d="M18 148 C72 110, 108 152, 152 104 C188 64, 212 88, 240 42"
-          stroke="url(#bmV3TrailGrad)"
-          strokeWidth="3.2"
+          d="M12 126 C56 96, 94 128, 132 82 C164 44, 186 64, 210 24"
+          stroke={lineColor}
+          strokeWidth="2.4"
           strokeLinecap="round"
-          strokeDasharray="6 7"
+          strokeDasharray="5 6"
         />
-        <circle cx="42" cy="134" r="5" fill="#88b7f0" />
-        <circle cx="104" cy="128" r="5.5" fill="#8cefcb" />
-        <circle cx="152" cy="104" r="6" fill="#f5d397" />
-        <circle cx="198" cy="76" r="5.5" fill="#ffd6b4" />
-        <circle cx="240" cy="42" r="7" fill="#c8b6ff" />
-        <path d="M210 20 L213 28 L221 31 L213 34 L210 42 L207 34 L199 31 L207 28 Z" fill="#8cefcb" />
-        <path d="M126 38 L128 43 L133 45 L128 47 L126 52 L124 47 L119 45 L124 43 Z" fill="#ffd6b4" />
+        <circle cx="38" cy="112" r="4" fill="#88b7f0" fillOpacity="0.3" />
+        <circle cx="92" cy="108" r="4" fill="#8cefcb" fillOpacity="0.3" />
+        <circle cx="132" cy="82" r="4.5" fill="#f5d397" fillOpacity="0.3" />
+        <circle cx="176" cy="54" r="4" fill="#ffd6b4" fillOpacity="0.3" />
+        <circle cx="210" cy="24" r="5" fill="#c8b6ff" fillOpacity="0.36" />
       </svg>
     </Box>
   );
 }
 
-export default function V3UpdateShowcase({ mode = "dark" }) {
+// Pure inset-box-shadow frosted surface (no gradients, no hard borders)
+function getInsetContainerSx(isDark, radius = "26px") {
+  return {
+    borderRadius: radius,
+    border: "none",
+    backgroundImage: "none",
+    backgroundColor: isDark ? "rgba(17, 18, 22, 0.88)" : "rgba(250, 251, 253, 0.92)",
+    backdropFilter: "blur(28px) saturate(145%)",
+    WebkitBackdropFilter: "blur(28px) saturate(145%)",
+    boxShadow: isDark
+      ? [
+          "inset 0 1px 1px rgba(255, 255, 255, 0.16)",
+          "inset 0 -1px 1px rgba(255, 255, 255, 0.05)",
+          "inset 1px 0 1px rgba(255, 255, 255, 0.06)",
+          "inset -1px 0 1px rgba(255, 255, 255, 0.04)",
+          "inset 0 14px 30px rgba(255, 255, 255, 0.02)",
+          "0 24px 60px rgba(0, 0, 0, 0.65)",
+        ].join(", ")
+      : [
+          "inset 0 1px 1px rgba(255, 255, 255, 0.95)",
+          "inset 0 -1px 2px rgba(15, 23, 42, 0.06)",
+          "inset 0 12px 24px rgba(255, 255, 255, 0.5)",
+          "0 20px 48px rgba(15, 23, 42, 0.10)",
+        ].join(", "),
+  };
+}
+
+function getInsetPillSx(isDark, subtle = false) {
+  return {
+    border: "none",
+    backgroundImage: "none",
+    backgroundColor: isDark
+      ? subtle
+        ? "rgba(255, 255, 255, 0.045)"
+        : "rgba(255, 255, 255, 0.08)"
+      : subtle
+      ? "rgba(15, 23, 42, 0.035)"
+      : "rgba(15, 23, 42, 0.065)",
+    boxShadow: isDark
+      ? "inset 0 1px 1px rgba(255, 255, 255, 0.13), inset 0 -1px 1px rgba(0, 0, 0, 0.35)"
+      : "inset 0 1px 1px rgba(255, 255, 255, 0.9), inset 0 -1px 1px rgba(15, 23, 42, 0.07)",
+  };
+}
+
+function getCountdownParts(ms) {
+  if (ms <= 0) {
+    return { hours: "00", minutes: "00", seconds: "00" };
+  }
+  const totalSec = Math.floor(ms / 1000);
+  const hours = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+  const minutes = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+  const seconds = String(totalSec % 60).padStart(2, "0");
+  return { hours, minutes, seconds };
+}
+
+function V3ShowcaseContent({
+  isDark,
+  isFullscreen,
+  remainingMs,
+  onCloseDrawer,
+}) {
+  const { hours, minutes, seconds } = getCountdownParts(remainingMs);
+  const isLive = isFullscreen || remainingMs <= 0;
+
+  return (
+    <Box
+      sx={{
+        position: "relative",
+        zIndex: 1,
+        width: "100%",
+      }}
+    >
+      {/* 1. Poster Image first — NOTHING above the image and NO box-shadow on the image */}
+      <Box
+        component="img"
+        src="/assets/images/v3-update-poster.jpg"
+        alt="BunkMates v3 Build 4108"
+        sx={{
+          width: "100%",
+          height: "auto",
+          display: "block",
+          borderRadius: "18px",
+          boxShadow: "none",
+          objectFit: "cover",
+          mb: 2,
+        }}
+      />
+
+      {/* 2. Two-line Countdown Timer to 08:00 PM for v3 Launch -> "v3 is Live" once timer ends */}
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          textAlign: "center",
+          gap: 0.9,
+          px: 1.8,
+          py: 1.35,
+          mb: 2,
+          borderRadius: "18px",
+          ...(isLive
+            ? {
+                backgroundColor: isDark
+                  ? alpha(M3_EXPRESSIVE_PALETTE.emerald.accent, 0.14)
+                  : alpha(M3_EXPRESSIVE_PALETTE.emerald.accent, 0.22),
+                boxShadow: isDark
+                  ? "inset 0 1px 1px rgba(140, 239, 203, 0.28), inset 0 -1px 1px rgba(0, 0, 0, 0.35)"
+                  : "inset 0 1px 1px rgba(255, 255, 255, 0.9), inset 0 -1px 1px rgba(0, 0, 0, 0.06)",
+              }
+            : getInsetPillSx(isDark, true)),
+        }}
+      >
+        {/* Line 1: Title */}
+        <Stack direction="row" spacing={0.85} alignItems="center" justifyContent="center">
+          {isLive ? (
+            <VerifiedRoundedIcon
+              sx={{
+                fontSize: 18,
+                color: isDark ? M3_EXPRESSIVE_PALETTE.emerald.accent : "#006D37",
+                flexShrink: 0,
+              }}
+            />
+          ) : (
+            <TimerOutlinedIcon
+              sx={{
+                fontSize: 18,
+                color: isDark ? M3_EXPRESSIVE_PALETTE.amber.accent : "#765B00",
+                flexShrink: 0,
+              }}
+            />
+          )}
+          <Typography
+            sx={{
+              fontSize: "0.78rem",
+              fontWeight: 850,
+              letterSpacing: "0.03em",
+              textTransform: "uppercase",
+              color: isLive
+                ? isDark
+                  ? "#d5ffe7"
+                  : "#00381e"
+                : isDark
+                ? "#f4f4f5"
+                : "#09090b",
+            }}
+          >
+            {isLive ? "v3 is Live" : "v3 Launch Countdown · 08:00 PM"}
+          </Typography>
+        </Stack>
+
+        {/* Line 2: Live Countdown Digits or Build Tag */}
+        {isLive ? (
+          <Chip
+            label="Version 3.0.5 · Build 4108"
+            size="small"
+            sx={{
+              height: 25,
+              borderRadius: "999px",
+              fontWeight: 800,
+              fontSize: "0.72rem",
+              backgroundColor: isDark
+                ? alpha(M3_EXPRESSIVE_PALETTE.emerald.accent, 0.22)
+                : "#ffffff",
+              color: isDark ? M3_EXPRESSIVE_PALETTE.emerald.accent : "#006D37",
+              boxShadow: "inset 0 1px 1px rgba(255,255,255,0.16)",
+            }}
+          />
+        ) : (
+          <Stack direction="row" spacing={0.75} alignItems="center" justifyContent="center">
+            {[
+              { val: hours, unit: "h" },
+              { val: minutes, unit: "m" },
+              { val: seconds, unit: "s" },
+            ].map((seg, idx) => (
+              <React.Fragment key={seg.unit}>
+                <Box
+                  sx={{
+                    px: 1.25,
+                    py: 0.45,
+                    borderRadius: "10px",
+                    minWidth: 46,
+                    textAlign: "center",
+                    fontVariantNumeric: "tabular-nums",
+                    ...getInsetPillSx(isDark),
+                  }}
+                >
+                  <Typography
+                    sx={{
+                      fontSize: "0.92rem",
+                      fontWeight: 850,
+                      color: isDark ? "#ffffff" : "#09090b",
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    {seg.val}
+                    <Box
+                      component="span"
+                      sx={{
+                        fontSize: "0.68rem",
+                        fontWeight: 700,
+                        ml: 0.25,
+                        color: isDark ? "rgba(255,255,255,0.55)" : "rgba(15,23,42,0.55)",
+                      }}
+                    >
+                      {seg.unit}
+                    </Box>
+                  </Typography>
+                </Box>
+                {idx < 2 && (
+                  <Typography
+                    sx={{
+                      fontSize: "0.85rem",
+                      fontWeight: 850,
+                      color: isDark ? "rgba(255,255,255,0.45)" : "rgba(15,23,42,0.45)",
+                    }}
+                  >
+                    :
+                  </Typography>
+                )}
+              </React.Fragment>
+            ))}
+          </Stack>
+        )}
+      </Box>
+
+      {/* 3. Update Headline & Clear Data Safety Notice */}
+      <Box sx={{ mb: 2 }}>
+        <Typography
+          variant="h5"
+          sx={{
+            fontWeight: 900,
+            letterSpacing: "-0.03em",
+            fontSize: { xs: "1.24rem", sm: "1.4rem" },
+            lineHeight: 1.18,
+            color: isDark ? "#ffffff" : "#09090b",
+            mb: 0.75,
+          }}
+        >
+          Welcome to BunkMates v3
+        </Typography>
+
+        <Typography
+          sx={{
+            fontSize: "0.83rem",
+            lineHeight: 1.55,
+            color: isDark ? "rgba(255, 255, 255, 0.72)" : "rgba(15, 23, 42, 0.72)",
+            mb: 1.4,
+          }}
+        >
+          Version 3.0.5 (Build 4108) brings a refined frosted UI, Travel AI, interactive maps, WebRTC call logs &amp; much more.
+        </Typography>
+
+        {/* Session Log-Out & Zero Data Loss Reassurance */}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 1.1,
+            p: 1.3,
+            borderRadius: "15px",
+            backgroundColor: isDark
+              ? alpha(M3_EXPRESSIVE_PALETTE.emerald.accent, 0.08)
+              : alpha(M3_EXPRESSIVE_PALETTE.emerald.accent, 0.16),
+            boxShadow: isDark
+              ? "inset 0 1px 1px rgba(140, 239, 203, 0.2), inset 0 -1px 1px rgba(0, 0, 0, 0.3)"
+              : "inset 0 1px 1px rgba(255, 255, 255, 0.9), inset 0 -1px 1px rgba(0, 0, 0, 0.05)",
+          }}
+        >
+          <ShieldRoundedIcon
+            sx={{
+              fontSize: 17,
+              mt: 0.15,
+              flexShrink: 0,
+              color: isDark ? M3_EXPRESSIVE_PALETTE.emerald.accent : "#006D37",
+            }}
+          />
+          <Typography
+            sx={{
+              fontSize: "0.75rem",
+              lineHeight: 1.45,
+              color: isDark ? "#e4fcef" : "#00381e",
+              fontWeight: 600,
+            }}
+          >
+            After updating to v3, you will be logged out once to refresh your session —{" "}
+            <strong>none of your data, trips, chats, or notes will be lost.</strong>
+          </Typography>
+        </Box>
+      </Box>
+
+      {/* 4. 3x3 Features Grid */}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+          gap: { xs: 0.9, sm: 1.1 },
+          mb: 2.2,
+        }}
+      >
+        {V3_FEATURES_GRID.map((item) => {
+          const IconComp = item.icon;
+          return (
+            <Box
+              key={item.title}
+              sx={{
+                p: { xs: 1.05, sm: 1.25 },
+                borderRadius: "16px",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                textAlign: "center",
+                gap: 0.65,
+                ...getInsetPillSx(isDark, true),
+              }}
+            >
+              <Box
+                sx={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: "10px",
+                  display: "grid",
+                  placeItems: "center",
+                  backgroundColor: isDark
+                    ? alpha(item.color, 0.15)
+                    : alpha(item.color, 0.24),
+                  color: isDark ? item.color : "#09090b",
+                  boxShadow: isDark
+                    ? "inset 0 1px 1px rgba(255, 255, 255, 0.15)"
+                    : "inset 0 1px 1px rgba(255, 255, 255, 0.85)",
+                }}
+              >
+                <IconComp sx={{ fontSize: 17 }} />
+              </Box>
+              <Box sx={{ minWidth: 0, width: "100%" }}>
+                <Typography
+                  noWrap
+                  sx={{
+                    fontSize: { xs: "0.7rem", sm: "0.75rem" },
+                    fontWeight: 800,
+                    color: isDark ? "#ffffff" : "#09090b",
+                    lineHeight: 1.2,
+                  }}
+                >
+                  {item.title}
+                </Typography>
+                <Typography
+                  noWrap
+                  sx={{
+                    fontSize: { xs: "0.61rem", sm: "0.66rem" },
+                    color: isDark ? "rgba(255, 255, 255, 0.56)" : "rgba(15, 23, 42, 0.56)",
+                    lineHeight: 1.25,
+                    mt: 0.15,
+                  }}
+                >
+                  {item.sub}
+                </Typography>
+              </Box>
+            </Box>
+          );
+        })}
+      </Box>
+
+      {/* 5. Actions stacked in a column: Update on Google Play (+ Close only if pre-8pm) */}
+      <Stack direction="column" spacing={1.1} sx={{ width: "100%" }}>
+        <Button
+          component={motion.a}
+          href={PLAY_STORE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          fullWidth
+          whileHover={{ scale: 1.01 }}
+          whileTap={{ scale: 0.97 }}
+          startIcon={<ShopRoundedIcon sx={{ fontSize: 19 }} />}
+          sx={{
+            py: 1.3,
+            borderRadius: "16px",
+            textTransform: "none",
+            fontWeight: 850,
+            fontSize: "0.92rem",
+            backgroundColor: isDark ? "#ffffff" : "#09090b",
+            color: isDark ? "#09090b" : "#ffffff",
+            boxShadow: isDark
+              ? "inset 0 1px 1px rgba(255,255,255,0.85), inset 0 -2px 4px rgba(0,0,0,0.18), 0 10px 26px rgba(0,0,0,0.42)"
+              : "inset 0 1px 1px rgba(255,255,255,0.22), inset 0 -2px 4px rgba(0,0,0,0.45), 0 10px 24px rgba(15,23,42,0.18)",
+            "&:hover": {
+              backgroundColor: isDark ? "#e4e4e7" : "#18181b",
+            },
+          }}
+        >
+          Update on Google Play
+        </Button>
+
+        {!isFullscreen && onCloseDrawer && (
+          <Button
+            component={motion.button}
+            type="button"
+            fullWidth
+            whileTap={{ scale: 0.97 }}
+            onClick={onCloseDrawer}
+            sx={{
+              py: 1.15,
+              borderRadius: "16px",
+              textTransform: "none",
+              fontWeight: 750,
+              fontSize: "0.86rem",
+              color: isDark ? "#e4e4e7" : "#18181b",
+              ...getInsetPillSx(isDark),
+              "&:hover": {
+                backgroundColor: isDark ? "rgba(255,255,255,0.13)" : "rgba(0,0,0,0.09)",
+              },
+            }}
+          >
+            Close
+          </Button>
+        )}
+      </Stack>
+    </Box>
+  );
+}
+
+export function V3UpdateReopenPill({ mode = "dark", onOpen }) {
   const isDark = mode === "dark";
-  const cardRef = useRef(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const [scrolledPastCard, setScrolledPastCard] = useState(false);
-  const [dismissedPreLock, setDismissedPreLock] = useState(() => {
-    try {
-      return sessionStorage.getItem(DISMISS_SESSION_KEY) === "true";
-    } catch {
-      return false;
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const remainingMs = Math.max(0, V3_PERMANENT_FULLSCREEN_TIMESTAMP - nowMs);
+  if (remainingMs <= 0) return null;
+
+  const { hours, minutes, seconds } = getCountdownParts(remainingMs);
+
+  return (
+    <Box
+      component={motion.button}
+      type="button"
+      whileTap={{ scale: 0.97 }}
+      onClick={onOpen}
+      sx={{
+        width: "100%",
+        cursor: "pointer",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 1.5,
+        px: 1.8,
+        py: 1.2,
+        textAlign: "left",
+        color: isDark ? "#ffffff" : "#09090b",
+        ...getInsetContainerSx(isDark, "20px"),
+      }}
+    >
+      <Stack direction="row" spacing={1.2} alignItems="center" sx={{ minWidth: 0 }}>
+        <Box
+          component="img"
+          src="/assets/images/v3-update-poster.jpg"
+          alt="BunkMates v3"
+          sx={{
+            width: 36,
+            height: 36,
+            borderRadius: "10px",
+            objectFit: "cover",
+            flexShrink: 0,
+            boxShadow: "none",
+          }}
+        />
+        <Box sx={{ minWidth: 0 }}>
+          <Typography noWrap sx={{ fontSize: "0.82rem", fontWeight: 850 }}>
+            BunkMates v3 · Update Available
+          </Typography>
+          <Typography
+            noWrap
+            sx={{
+              fontSize: "0.71rem",
+              fontVariantNumeric: "tabular-nums",
+              color: isDark ? "rgba(255,255,255,0.62)" : "rgba(15,23,42,0.62)",
+            }}
+          >
+            v3 Launch in {hours}h {minutes}m {seconds}s
+          </Typography>
+        </Box>
+      </Stack>
+
+      <Chip
+        label="View"
+        size="small"
+        sx={{
+          fontWeight: 800,
+          fontSize: "0.72rem",
+          color: isDark ? "#ffffff" : "#09090b",
+          ...getInsetPillSx(isDark),
+        }}
+      />
+    </Box>
+  );
+}
+
+export default function V3UpdateShowcase({
+  mode = "dark",
+  drawerOpen,
+  setDrawerOpen,
+}) {
+  const isDark = mode === "dark";
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (typeof drawerOpen === "undefined" || !setDrawerOpen) return;
+    const isPastLock = Date.now() >= V3_PERMANENT_FULLSCREEN_TIMESTAMP;
+    if (isPastLock) {
+      setDrawerOpen(true);
+      return;
     }
-  });
+    try {
+      const closed = sessionStorage.getItem(DISMISS_SESSION_KEY) === "true";
+      if (!closed) {
+        setDrawerOpen(true);
+      }
+    } catch {
+      setDrawerOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -159,454 +623,103 @@ export default function V3UpdateShowcase({ mode = "dark" }) {
     return () => clearInterval(id);
   }, []);
 
-  const remainingMs = Math.max(0, V3_PERMANENT_STICK_TIMESTAMP - nowMs);
-  const isPermanentStick = nowMs >= V3_PERMANENT_STICK_TIMESTAMP;
+  const remainingMs = Math.max(0, V3_PERMANENT_FULLSCREEN_TIMESTAMP - nowMs);
+  const isPermanentFullscreen = remainingMs <= 0;
 
-  // After 1 Jan 2027 08:00 PM IST, keep a compact sticky bar visible when scrolling past the hero card.
-  useEffect(() => {
-    if (!isPermanentStick || !cardRef.current) {
-      setScrolledPastCard(false);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setScrolledPastCard(!entry.isIntersecting && entry.boundingClientRect.top < 0);
-      },
-      { threshold: 0.08 }
-    );
-    observer.observe(cardRef.current);
-    return () => observer.disconnect();
-  }, [isPermanentStick]);
-
-  // Pre-8:00 PM on 1 Jan 2027 users can temporarily hide it; once 8:00 PM arrives it forces visible permanently.
-  if (!isPermanentStick && dismissedPreLock) {
-    return null;
-  }
-
-  const handleDismissPreLock = () => {
-    if (isPermanentStick) return;
+  const handleClosePreLock = () => {
+    if (isPermanentFullscreen) return;
     try {
       sessionStorage.setItem(DISMISS_SESSION_KEY, "true");
     } catch {
-      // ignore storage failure
+      // ignore
     }
-    setDismissedPreLock(true);
+    if (setDrawerOpen) setDrawerOpen(false);
   };
 
-  return (
-    <>
-      {/* Full Homepage v3 Update Poster Showcase */}
-      <Box
-        ref={cardRef}
-        component={motion.div}
-        initial={{ opacity: 0, y: 12, scale: 0.985 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        sx={{
-          position: "relative",
-          zIndex: 5,
-          overflow: "hidden",
-          borderRadius: "26px",
-          border: "none",
-          backgroundColor: isDark ? "rgba(13, 14, 18, 0.84)" : "rgba(255, 255, 255, 0.88)",
-          backdropFilter: "blur(24px)",
-          WebkitBackdropFilter: "blur(24px)",
-          boxShadow: isDark
-            ? [
-                "inset 0 0 28px rgba(136, 183, 240, 0.22)",
-                "inset 16px -14px 34px rgba(200, 182, 255, 0.20)",
-                "inset -16px -12px 32px rgba(140, 239, 203, 0.18)",
-                "inset 0 12px 24px rgba(255, 214, 180, 0.10)",
-                "inset 1px 1px 0px rgba(255, 255, 255, 0.22)",
-                "0 18px 42px rgba(0, 0, 0, 0.56)",
-              ].join(", ")
-            : [
-                "inset 0 0 24px rgba(136, 183, 240, 0.22)",
-                "inset 14px -12px 28px rgba(200, 182, 255, 0.18)",
-                "inset -14px -10px 26px rgba(140, 239, 203, 0.18)",
-                "inset 1px 1px 0px rgba(255, 255, 255, 0.95)",
-                "0 14px 34px rgba(15, 23, 42, 0.08)",
-              ].join(", "),
-        }}
-      >
-        <Box sx={{ height: "3px", width: "100%", background: FIVE_COLOR_GRADIENT }} />
-        <V3BrandTrailIllustration isDark={isDark} />
-
-        <Box sx={{ position: "relative", zIndex: 1, p: { xs: 2, sm: 2.5 } }}>
-          {/* Header Row */}
-          <Stack
-            direction="row"
-            alignItems="center"
-            justifyContent="space-between"
-            spacing={1}
-            sx={{ mb: 1.8, flexWrap: "wrap", gap: 1 }}
-          >
-            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-              <Box
-                sx={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 0.7,
-                  px: 1.3,
-                  py: 0.45,
-                  borderRadius: "999px",
-                  background: FIVE_COLOR_GRADIENT,
-                  color: "#09090b",
-                  boxShadow: "0 6px 16px rgba(140, 239, 203, 0.28)",
-                }}
-              >
-                <AutoAwesomeRoundedIcon sx={{ fontSize: 15 }} />
-                <Typography sx={{ fontSize: "0.72rem", fontWeight: 900, letterSpacing: "0.04em" }}>
-                  NEW UPDATE AVAILABLE · v3
-                </Typography>
-              </Box>
-
-              <Chip
-                icon={
-                  isPermanentStick ? (
-                    <VerifiedRoundedIcon sx={{ fontSize: "15px !important", color: "#8cefcb !important" }} />
-                  ) : (
-                    <LockClockRoundedIcon sx={{ fontSize: "14px !important", color: "#f5d397 !important" }} />
-                  )
-                }
-                label={
-                  isPermanentStick
-                    ? "Sticked Permanently · Live Now"
-                    : `Sticks at 8:00 PM IST · ${formatRemainingCountdown(remainingMs)}`
-                }
-                size="small"
-                sx={{
-                  height: 26,
-                  borderRadius: "999px",
-                  fontSize: "0.7rem",
-                  fontWeight: 750,
-                  backgroundColor: isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(15, 23, 42, 0.06)",
-                  color: isDark ? "#f8fafc" : "#0f172a",
-                  boxShadow: "inset 1px 1px 0px rgba(255,255,255,0.12)",
-                }}
-              />
-            </Stack>
-
-            <Stack direction="row" spacing={0.7} alignItems="center">
-              <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mr: 0.5 }}>
-                {BRAND_COLORS.map((hex) => (
-                  <Box
-                    key={hex}
-                    sx={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: "50%",
-                      backgroundColor: hex,
-                      boxShadow: `0 0 8px ${alpha(hex, 0.65)}`,
-                    }}
-                  />
-                ))}
-              </Stack>
-
-              {!isPermanentStick && (
-                <IconButton
-                  size="small"
-                  aria-label="Hide temporarily before 8 PM launch"
-                  onClick={handleDismissPreLock}
-                  sx={{
-                    width: 28,
-                    height: 28,
-                    color: isDark ? "#a1a1aa" : "#64748b",
-                    backgroundColor: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)",
-                  }}
-                >
-                  <CloseRoundedIcon sx={{ fontSize: 16 }} />
-                </IconButton>
-              )}
-            </Stack>
-          </Stack>
-
-          {/* Main Grid: Poster Image + Exciting Update Copy & Play Store Download */}
+  // FROM 08:00 PM IST ONWARDS: Non-closable full-screen view with "v3 is Live" and ONLY the Google Play button
+  if (isPermanentFullscreen) {
+    return (
+      <>
+        <GlobalStyles styles={{ body: { overflow: "hidden !important" } }} />
+        <Box
+          role="dialog"
+          aria-modal="true"
+          aria-label="BunkMates v3 Update"
+          sx={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9999,
+            width: "100vw",
+            height: "100dvh",
+            overflowY: "auto",
+            backgroundColor: isDark ? "rgba(6, 6, 8, 0.96)" : "rgba(240, 242, 245, 0.96)",
+            backdropFilter: "blur(32px) saturate(140%)",
+            WebkitBackdropFilter: "blur(32px) saturate(140%)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            p: { xs: 2, sm: 3.5 },
+          }}
+        >
           <Box
+            component={motion.div}
+            initial={{ opacity: 0, scale: 0.97, y: 14 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
             sx={{
-              display: "flex",
-              flexDirection: { xs: "column", sm: "row" },
-              gap: { xs: 2, sm: 2.6 },
-              alignItems: { xs: "stretch", sm: "center" },
+              position: "relative",
+              overflow: "hidden",
+              width: "100%",
+              maxWidth: 480,
+              p: { xs: 2, sm: 2.8 },
+              my: "auto",
+              ...getInsetContainerSx(isDark, "28px"),
             }}
           >
-            <Box
-              component={motion.a}
-              href={PLAY_STORE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              sx={{
-                display: "block",
-                flexShrink: 0,
-                width: { xs: "100%", sm: 245, md: 280 },
-                borderRadius: "18px",
-                overflow: "hidden",
-                position: "relative",
-                boxShadow: "0 14px 32px rgba(0, 0, 0, 0.52), inset 0 1px 1px rgba(255,255,255,0.22)",
-                cursor: "pointer",
-                textDecoration: "none",
-              }}
-            >
-              <Box
-                component="img"
-                src="/assets/images/v3-update-poster.jpg"
-                alt="BunkMates v3 Build 4108 Update Poster"
-                sx={{
-                  width: "100%",
-                  height: "auto",
-                  display: "block",
-                  objectFit: "cover",
-                }}
-              />
-            </Box>
-
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography
-                variant="h5"
-                sx={{
-                  fontWeight: 900,
-                  letterSpacing: "-0.03em",
-                  fontSize: { xs: "1.22rem", sm: "1.42rem" },
-                  lineHeight: 1.2,
-                  color: isDark ? "#ffffff" : "#09090b",
-                  mb: 0.8,
-                }}
-              >
-                BunkMates v3 (Build 4108) is Ready!
-              </Typography>
-
-              <Typography
-                sx={{
-                  fontSize: { xs: "0.84rem", sm: "0.89rem" },
-                  lineHeight: 1.55,
-                  color: isDark ? "#cbd5e1" : "#475569",
-                  mb: 1.5,
-                }}
-              >
-                Upgrade now for our frosted obsidian redesign, Groq + Gemini Travel AI, WebRTC call logs, nearest CPCB AQI grids, 2x Explore Places &amp; instant dual-account switching.
-              </Typography>
-
-              {/* 5-Brand Color Highlight Icons */}
-              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.85, mb: 1.9 }}>
-                {V3_HIGHLIGHTS.map((item) => {
-                  const IconComp = item.icon;
-                  return (
-                    <Box
-                      key={item.label}
-                      sx={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 0.7,
-                        px: 1.15,
-                        py: 0.52,
-                        borderRadius: "12px",
-                        backgroundColor: isDark ? alpha(item.color, 0.13) : alpha(item.color, 0.22),
-                        boxShadow: "inset 1px 1px 0px rgba(255,255,255,0.14)",
-                      }}
-                    >
-                      <IconComp sx={{ fontSize: 15, color: isDark ? item.color : "#0f172a" }} />
-                      <Typography sx={{ fontSize: "0.73rem", fontWeight: 750, color: isDark ? "#f8fafc" : "#0f172a" }}>
-                        {item.label}
-                      </Typography>
-                    </Box>
-                  );
-                })}
-              </Box>
-
-              {/* Google Play Store Download CTA */}
-              <Stack direction="row" spacing={1.2} flexWrap="wrap" useFlexGap alignItems="center">
-                <Button
-                  component={motion.a}
-                  href={PLAY_STORE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.96 }}
-                  startIcon={<ShopRoundedIcon sx={{ fontSize: 18 }} />}
-                  endIcon={<ArrowOutwardRoundedIcon sx={{ fontSize: 16 }} />}
-                  sx={{
-                    px: 2.3,
-                    py: 1,
-                    borderRadius: "999px",
-                    textTransform: "none",
-                    fontWeight: 850,
-                    fontSize: "0.86rem",
-                    background: FIVE_COLOR_GRADIENT,
-                    color: "#09090b",
-                    boxShadow: "0 10px 24px rgba(136, 183, 240, 0.28), inset 0 1px 1px rgba(255,255,255,0.45)",
-                    "&:hover": { opacity: 0.94 },
-                  }}
-                >
-                  Update on Google Play
-                </Button>
-
-                <Button
-                  type="button"
-                  onClick={() => setDetailsOpen((prev) => !prev)}
-                  endIcon={
-                    <ExpandMoreRoundedIcon
-                      sx={{
-                        transform: detailsOpen ? "rotate(180deg)" : "rotate(0deg)",
-                        transition: "transform 0.2s ease",
-                      }}
-                    />
-                  }
-                  sx={{
-                    px: 1.8,
-                    py: 0.95,
-                    borderRadius: "999px",
-                    textTransform: "none",
-                    fontWeight: 750,
-                    fontSize: "0.82rem",
-                    color: isDark ? "#e2e8f0" : "#1e293b",
-                    backgroundColor: isDark ? "rgba(255,255,255,0.07)" : "rgba(15,23,42,0.06)",
-                    boxShadow: "inset 1px 1px 0px rgba(255,255,255,0.12)",
-                  }}
-                >
-                  {detailsOpen ? "Hide Highlights" : "What's in v3"}
-                </Button>
-              </Stack>
-
-              <Collapse in={detailsOpen}>
-                <Box
-                  sx={{
-                    mt: 1.5,
-                    p: 1.5,
-                    borderRadius: "16px",
-                    backgroundColor: isDark ? "rgba(255,255,255,0.04)" : "rgba(15,23,42,0.04)",
-                    boxShadow: "inset 1px 1px 0px rgba(255,255,255,0.1)",
-                  }}
-                >
-                  <Stack spacing={0.7}>
-                    {V3_HIGHLIGHTS.map((item) => {
-                      const IconComp = item.icon;
-                      return (
-                        <Stack key={item.label} direction="row" spacing={1} alignItems="center">
-                          <IconComp sx={{ fontSize: 15, color: item.color }} />
-                          <Typography sx={{ fontSize: "0.76rem", color: isDark ? "#e2e8f0" : "#1e293b" }}>
-                            <strong>{item.label}:</strong> {item.detail}
-                          </Typography>
-                        </Stack>
-                      );
-                    })}
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      <PaymentsRoundedIcon sx={{ fontSize: 15, color: M3_EXPRESSIVE_PALETTE.orange.accent }} />
-                      <Typography sx={{ fontSize: "0.76rem", color: isDark ? "#e2e8f0" : "#1e293b" }}>
-                        <strong>Version 3.0.5 · Build 4108:</strong> Available via Google Play Store (<code>com.bm.bunkmate</code>).
-                      </Typography>
-                    </Stack>
-                  </Stack>
-                </Box>
-              </Collapse>
-            </Box>
+            <V3SubtleTrailArtwork isDark={isDark} />
+            <V3ShowcaseContent
+              isDark={isDark}
+              isFullscreen={true}
+              remainingMs={0}
+            />
           </Box>
         </Box>
-      </Box>
+      </>
+    );
+  }
 
-      {/* Permanent Sticky Floating Bar when scrolled down after 1 Jan 2027 08:00 PM IST */}
-      <AnimatePresence>
-        {isPermanentStick && scrolledPastCard && (
-          <Box
-            sx={{
-              position: "fixed",
-              top: { xs: 10, md: 16 },
-              left: 0,
-              right: 0,
-              zIndex: 1200,
-              display: "flex",
-              justifyContent: "center",
-              px: 1.5,
-              pointerEvents: "none",
-            }}
-          >
-            <Box
-              component={motion.div}
-              initial={{ opacity: 0, y: -24 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -24 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              sx={{
-                pointerEvents: "auto",
-                width: { xs: "100%", sm: "auto" },
-                maxWidth: 640,
-                px: 1.5,
-                py: 0.9,
-                borderRadius: "999px",
-                backgroundColor: isDark ? "rgba(13, 14, 18, 0.88)" : "rgba(255, 255, 255, 0.92)",
-                backdropFilter: "blur(22px)",
-                WebkitBackdropFilter: "blur(22px)",
-                boxShadow:
-                  "inset 0 0 18px rgba(136, 183, 240, 0.22), inset 10px -8px 20px rgba(200, 182, 255, 0.20), 0 14px 36px rgba(0, 0, 0, 0.48)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 1.5,
-              }}
-            >
-              <Stack direction="row" spacing={1.1} alignItems="center" sx={{ minWidth: 0 }}>
-                <Box
-                  component="img"
-                  src="/assets/images/v3-update-poster.jpg"
-                  alt="v3"
-                  sx={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: "10px",
-                    objectFit: "cover",
-                    flexShrink: 0,
-                  }}
-                />
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography
-                    noWrap
-                    sx={{
-                      fontSize: "0.78rem",
-                      fontWeight: 850,
-                      color: isDark ? "#ffffff" : "#09090b",
-                    }}
-                  >
-                    BunkMates v3 · Update Available
-                  </Typography>
-                  <Typography
-                    noWrap
-                    sx={{
-                      fontSize: "0.68rem",
-                      color: isDark ? "#94a3b8" : "#475569",
-                    }}
-                  >
-                    Build 4108 · New AI, Maps &amp; Calls
-                  </Typography>
-                </Box>
-              </Stack>
-
-              <Button
-                component="a"
-                href={PLAY_STORE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                size="small"
-                startIcon={<ShopRoundedIcon sx={{ fontSize: 15 }} />}
-                sx={{
-                  flexShrink: 0,
-                  px: 1.6,
-                  py: 0.55,
-                  borderRadius: "999px",
-                  textTransform: "none",
-                  fontWeight: 850,
-                  fontSize: "0.75rem",
-                  background: FIVE_COLOR_GRADIENT,
-                  color: "#09090b",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                Get v3
-              </Button>
-            </Box>
-          </Box>
-        )}
-      </AnimatePresence>
-    </>
+  // BEFORE 08:00 PM IST: Clean closable frosted Drawer with nothing above the image
+  return (
+    <SwipeableDrawer
+      anchor="bottom"
+      open={Boolean(drawerOpen)}
+      onClose={handleClosePreLock}
+      onOpen={() => setDrawerOpen && setDrawerOpen(true)}
+      disableDiscovery
+      ModalProps={{
+        BackdropProps: {
+          sx: drawerBackdropSx,
+        },
+      }}
+      PaperProps={{
+        sx: {
+          ...drawerPaperSx(mode),
+          maxWidth: { xs: "100%", sm: 480 },
+          ...getInsetContainerSx(isDark, "28px"),
+          p: { xs: 2, sm: 2.6 },
+          maxHeight: "90vh",
+          overflowY: "auto",
+          position: "relative",
+        },
+      }}
+    >
+      <V3SubtleTrailArtwork isDark={isDark} />
+      <V3ShowcaseContent
+        isDark={isDark}
+        isFullscreen={false}
+        remainingMs={remainingMs}
+        onCloseDrawer={handleClosePreLock}
+      />
+    </SwipeableDrawer>
   );
 }

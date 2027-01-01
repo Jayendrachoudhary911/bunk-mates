@@ -35,7 +35,6 @@ const Reminders = lazy(() => import("./pages/Reminders"));
 const Notes = lazy(() => import("./pages/Notes"));
 const NoteDetail = lazy(() => import("./notes_components/NoteDetail"));
 const NoteWorkspace = lazy(() => import("./notes_components/NoteWorkspace"));
-const Waitlist = lazy(() => import("./pages/Wishlist"));
 const Trips = lazy(() => import("./pages/Trips"));
 const JoinTrip = lazy(() => import("./invites/JoinTrip"));
 const SearchPage = lazy(() => import("./pages/Search"));
@@ -303,7 +302,7 @@ function AppContent() {
           <Route path="/trips/:id" element={<RequireAuth><TripDetails /></RequireAuth>} />
           <Route path="/join" element={<JoinTrip />} />
           <Route path="/group-invite/:inviteToken" element={<GroupInvitePage />} />
-          <Route path="/waitlist" element={<Waitlist />} />
+          <Route path="/waitlist" element={<Navigate to="/" replace />} />
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
           <Route path="/terms" element={<TermsAndConditions />} />
           <Route path="/community" element={<CommunityPage />} />
